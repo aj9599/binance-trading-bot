@@ -1,0 +1,22 @@
+# Synology Container Manager (Project) or any Docker host: docker compose up -d --build
+services:
+  bot:
+    build: .
+    container_name: binance-trading-bot
+    restart: unless-stopped
+    env_file: .env            # your keys live ONLY in this file on the NAS
+    environment:
+      TZ: Europe/Zurich
+      DB_PATH: /app/state/bot.db
+      DASHBOARD_HOST: 0.0.0.0
+      DASHBOARD_PORT: 8080
+    ports:
+      - "8080:8080"           # dashboard: http://<NAS-IP>:8080 (LAN only, never port-forward it)
+    volumes:
+      - bot-state:/app/state  # trade history + equity database survive rebuilds
+    logging:
+      driver: json-file
+      options: { max-size: "5m", max-file: "3" }
+
+volumes:
+  bot-state:

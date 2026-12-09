@@ -161,7 +161,13 @@ class Engine:
         self.st.set("heartbeat", time.time())
 
     def run_forever(self):
-        self.ex.sync_time()
+        while True:   # e.g. NAS booted before the network is up: keep retrying, don't die
+            try:
+                self.ex.sync_time()
+                break
+            except Exception as e:
+                self.st.log(f"Cannot reach Binance yet ({type(e).__name__}), retrying in 60 s.", "warn")
+                time.sleep(60)
         self.st.log(f"Bot started in {self.cfg.mode.upper()} mode on {', '.join(self.cfg.symbols)} {self.cfg.interval}.")
         while True:
             try:

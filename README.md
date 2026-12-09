@@ -37,6 +37,9 @@ Re-run it: `python -m backtest.run` (results in `backtest/results/stats.json`).
 
 ## Setup
 
+**Synology NAS:** follow [docs/synology.md](docs/synology.md) (Container Manager, no command line needed on the NAS).
+Other machines: steps below, or `docker compose up -d --build` with a filled-in `.env`.
+
 ### 1. Install (Raspberry Pi, Mac or Linux, Python 3.11+)
 
 ```bash
@@ -94,5 +97,6 @@ backtest/     historical data loader, backtest engine, CLI
 dashboard/    FastAPI API + single-page dashboard
 tests/        unit + end-to-end tests with a fake exchange
 deploy/       systemd service for a Pi
+Dockerfile, docker-compose.yml   container setup (Synology / any Docker host)
 run.py        starts bot + dashboard
 ```

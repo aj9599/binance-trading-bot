@@ -1,5 +1,6 @@
 """SQLite storage shared by the bot loop and the dashboard."""
 import json
+import os
 import sqlite3
 import threading
 import time
@@ -19,6 +20,7 @@ CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, ts REAL
 
 class Store:
     def __init__(self, path: str):
+        os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
         self.db = sqlite3.connect(path, check_same_thread=False)
         self.db.row_factory = sqlite3.Row
         self.lock = threading.Lock()
