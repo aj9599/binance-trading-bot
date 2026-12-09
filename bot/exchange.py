@@ -76,8 +76,14 @@ class Binance:
         return (Decimal(str(price)) / tick).to_integral_value(ROUND_DOWN) * tick
 
     # --- account & orders ---------------------------------------------------
+    def account(self) -> dict:
+        return self._req("GET", "/api/v3/account", {"omitZeroBalances": "true"}, signed=True)
+
+    def all_prices(self) -> dict:
+        return {x["symbol"]: float(x["price"]) for x in self._req("GET", "/api/v3/ticker/price")}
+
     def balances(self) -> dict:
-        acct = self._req("GET", "/api/v3/account", {"omitZeroBalances": "true"}, signed=True)
+        acct = self.account()
         return {b["asset"]: float(b["free"]) + float(b["locked"]) for b in acct["balances"]} | \
                {"_free_" + b["asset"]: float(b["free"]) for b in acct["balances"]}
 

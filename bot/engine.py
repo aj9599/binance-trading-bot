@@ -130,11 +130,67 @@ class Engine:
             except Exception as e:  # keep going for the other symbols
                 self.st.log(f"{s}: kill close failed: {e}", "error")
 
+    # --- dashboard snapshots --------------------------------------------------
+    def snapshot_account(self, every=60):
+        """Balances of the whole Spot wallet (not only what the bot uses), for the dashboard."""
+        last = self.st.get("account") or {}
+        if time.time() - last.get("updated", 0) < every:
+            return
+        t0 = time.time()
+        acct = self.ex.account()
+        latency = (time.time() - t0) * 1000
+        prices = self.ex.all_prices()
+        q = self.cfg.quote_asset
+        rows = []
+        for b in acct.get("balances", []):
+            free, locked = float(b["free"]), float(b["locked"])
+            if free + locked <= 0:
+                continue
+            a = b["asset"]
+            px = 1.0 if a == q else prices.get(a + q)
+            rows.append({"asset": a, "free": free, "locked": locked,
+                         "value": (free + locked) * px if px is not None else None})
+        rows.sort(key=lambda r: -(r["value"] or 0))
+        self.st.set("account", {
+            "updated": time.time(), "latency_ms": round(latency),
+            "can_trade": acct.get("canTrade"), "permissions": acct.get("permissions", []),
+            "balances": rows, "total_value": sum(r["value"] or 0 for r in rows),
+            "free_quote": next((r["free"] for r in rows if r["asset"] == q), 0.0),
+        })
+
+    def snapshot_market(self, symbol, df):
+        last = df.iloc[-1]
+        p = self.cfg.strategy
+        fast_above = bool(last["ema_fast"] > last["ema_slow"])
+        above_trend = bool(last["close"] > last["ema_trend"])
+        in_pos = symbol in self.st.positions()
+        if in_pos:
+            status = "In position: holding until stop or bearish crossover"
+        elif fast_above and above_trend:
+            status = "Uptrend already running: waiting for the next fresh crossover (no late entries)"
+        elif above_trend:
+            status = f"Above EMA{p.trend}: waiting for EMA{p.fast} to cross above EMA{p.slow}"
+        else:
+            status = f"Below EMA{p.trend} (no uptrend): bot stays out"
+        candle_len = df["time"].iloc[-1] - df["time"].iloc[-2]
+        markets = self.st.get("market") or {}
+        markets[symbol] = {
+            "price": float(last["close"]), "ema_fast": float(last["ema_fast"]),
+            "ema_slow": float(last["ema_slow"]), "ema_trend": float(last["ema_trend"]),
+            "atr": float(last["atr"]), "fast_above_slow": fast_above, "above_trend": above_trend,
+            "status": status, "in_position": in_pos,
+            "candle_time": last["time"].timestamp(),
+            "next_check": (last["time"] + 2 * candle_len).timestamp(),
+            "labels": {"fast": f"EMA{p.fast}", "slow": f"EMA{p.slow}", "trend": f"EMA{p.trend}"},
+        }
+        self.st.set("market", markets)
+
     # --- main loop ----------------------------------------------------------
     def step(self):
         if self.st.get("kill_requested"):
             self.st.set("kill_requested", False)
             self.kill()
+        self.snapshot_account()
         equity, free_quote = self.equity()
         self.st.add_equity(equity)
         self.st.set("last_equity", equity)
@@ -145,6 +201,7 @@ class Engine:
                 self.sync_stop(symbol, p)
                 p = self.st.positions().get(symbol)
             df = add_indicators(self.ex.klines(symbol, self.cfg.interval, 500), self.cfg.strategy)
+            self.snapshot_market(symbol, df)
             candle = df["time"].iloc[-1].isoformat()
             if self.st.get(f"last_candle:{symbol}") == candle:
                 continue                      # act once per closed candle
@@ -159,6 +216,11 @@ class Engine:
                 equity, free_quote = self.equity()
                 self.open_long(symbol, df, equity, free_quote)
         self.st.set("heartbeat", time.time())
+        self.st.set("connection", {"ok": True, "last_ok": time.time(), "error": None})
+
+    def _conn_error(self, msg):
+        c = self.st.get("connection") or {}
+        self.st.set("connection", {"ok": False, "last_ok": c.get("last_ok"), "error": msg[:300]})
 
     def run_forever(self):
         while True:   # e.g. NAS booted before the network is up: keep retrying, don't die
@@ -166,6 +228,7 @@ class Engine:
                 self.ex.sync_time()
                 break
             except Exception as e:
+                self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
                 self.st.log(f"Cannot reach Binance yet ({type(e).__name__}), retrying in 60 s.", "warn")
                 time.sleep(60)
         self.st.log(f"Bot started in {self.cfg.mode.upper()} mode on {', '.join(self.cfg.symbols)} {self.cfg.interval}.")
@@ -174,8 +237,10 @@ class Engine:
                 self.step()
             except BinanceError as e:
                 self.st.log(f"Exchange error: {e}", "error")
+                self._conn_error(str(e))
                 if "-1021" in str(e):
                     self.ex.sync_time()
-            except Exception:
+            except Exception as e:
                 self.st.log("Unexpected error: " + traceback.format_exc(limit=3), "error")
+                self._conn_error(f"{type(e).__name__}: {e}")
             time.sleep(self.cfg.loop_seconds)

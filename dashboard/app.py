@@ -50,6 +50,9 @@ def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
             "closed_trades": len(sells), "win_rate": len(wins) / len(sells) * 100 if sells else None,
             "peak_equity": store.get("peak_equity", eq),
             "positions": positions,
+            "account": store.get("account"), "market": store.get("market") or {},
+            "connection": store.get("connection"), "max_capital": cfg.max_capital,
+            "quote_asset": cfg.quote_asset,
             "limits": vars(cfg.risk),
         }
 

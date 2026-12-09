@@ -51,6 +51,16 @@
   .events { max-height: 260px; overflow: auto; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
   .events div { padding: 4px 0; border-bottom: 1px solid #1f2023; color: var(--text-secondary); }
   .events .warn { color: var(--warning); } .events .error { color: var(--critical); }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 12px; }
+  .kv dt { color: var(--text-secondary); } .kv dd { margin: 0; font-variant-numeric: tabular-nums; }
+  .note { font-size: 13px; padding: 10px 12px; border-radius: 8px; margin: 8px 0 12px; line-height: 1.45; }
+  .note.warn { background: #3a2a05; color: #f0c25a; } .note.err { background: #3b1213; color: #f29a9a; } .note.ok { background: #0f2a14; color: #7fd88d; }
+  .sig { border-top: 1px solid #1f2023; padding-top: 10px; margin-top: 10px; }
+  .sig:first-child { border-top: 0; padding-top: 0; margin-top: 0; }
+  .sig .head { display: flex; justify-content: space-between; align-items: baseline; }
+  .sig .sym { font-weight: 600; } .sig .px { font-size: 20px; font-variant-numeric: tabular-nums; }
+  .chip { display: inline-block; font-size: 12px; padding: 2px 8px; border-radius: 99px; border: 1px solid var(--border); margin: 6px 6px 0 0; }
+  .chip.yes { color: #7fd88d; border-color: #1f5a2a; } .chip.no { color: var(--text-secondary); }
   .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
   .modal .box { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; max-width: 420px; }
   .modal p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
@@ -76,6 +86,11 @@
     <div class="tile"><div class="label">Total P&amp;L</div><div class="value" id="total">–</div><div class="sub" id="totalSub"></div></div>
     <div class="tile"><div class="label">Closed trades</div><div class="value" id="ntrades">–</div><div class="sub" id="winrate"></div></div>
     <div class="tile"><div class="label">Drawdown from peak</div><div class="value" id="dd">–</div><div class="sub" id="ddSub"></div></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Binance account <small id="acctUpdated"></small></h2><div id="conn"></div><div id="balances"></div></div>
+    <div class="card"><h2>Market signal <small>what the bot sees right now</small></h2><div id="signals"></div></div>
   </section>
 
   <section class="card">
@@ -163,10 +178,49 @@ async function refresh() {
       : `<div class=empty>No trades yet.</div>`;
 
     $("events").innerHTML = events.map(e => `<div class="${e.level}">${t(e.ts)} · ${e.msg.replace(/</g, "&lt;")}</div>`).join("") || `<div>No events yet.</div>`;
+    renderAccount(s);
+    renderMarket(s);
     drawChart(eq);
   } catch (e) {
     if (e.message !== "auth") { $("statusText").textContent = "dashboard can't reach the bot"; $("dot").className = "dot off"; }
   }
+}
+
+const ago = ts => { if (!ts) return "never"; const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? s + " s ago" : Math.round(s / 60) + " min ago"; };
+
+function renderAccount(s) {
+  const c = s.connection, a = s.account, q = s.quote_asset;
+  let html = "";
+  if (!c) html += `<div class="note warn">Waiting for the bot's first contact with Binance…</div>`;
+  else if (c.ok) html += `<div class="note ok">✓ Connected to Binance (${s.mode.toUpperCase()}) · last contact ${ago(c.last_ok)}${a ? " · API " + a.latency_ms + " ms" : ""}</div>`;
+  else html += `<div class="note err">✕ Problem talking to Binance: ${(c.error || "").replace(/</g, "&lt;")}<br>Last successful contact: ${ago(c.last_ok)}</div>`;
+  if (a) {
+    $("acctUpdated").textContent = "updated " + ago(a.updated);
+    const budget = s.max_capital > 0 ? `up to ${fmt(s.max_capital)} ${q}` : `all free ${q}`;
+    html += `<dl class="kv"><dt>Spot wallet value</dt><dd>≈ ${fmt(a.total_value)} ${q}</dd>
+      <dt>Free ${q} for the bot</dt><dd>${fmt(a.free_quote)} ${q}</dd>
+      <dt>Bot may use</dt><dd>${budget}</dd>
+      <dt>Trading allowed</dt><dd>${a.can_trade ? "yes" : "<span class=neg>no – check API key permissions</span>"}</dd></dl>`;
+    if (a.free_quote < 6 && !s.positions.length)
+      html += `<div class="note warn">Less than 6 ${q} free in the Spot wallet, so the bot can't open a trade (Binance minimum is about 5 ${q}). Move ${q} into the Spot wallet, e.g. from Funding via Transfer.</div>`;
+    html += a.balances.length ? `<table><tr><th>Asset</th><th class=num>Free</th><th class=num>In orders</th><th class=num>≈ ${q}</th></tr>` +
+      a.balances.map(b => `<tr><td>${b.asset}</td><td class=num>${fmt(b.free, b.free < 1 ? 6 : 2)}</td><td class=num>${b.locked ? fmt(b.locked, 6) : ""}</td><td class=num>${b.value == null ? "–" : fmt(b.value)}</td></tr>`).join("") + `</table>`
+      : `<div class=empty>The Spot wallet is empty.</div>`;
+  }
+  $("conn").innerHTML = html; $("balances").innerHTML = "";
+}
+
+function renderMarket(s) {
+  const entries = Object.entries(s.market || {});
+  if (!entries.length) { $("signals").innerHTML = `<div class=empty>Waiting for the first candles…</div>`; return; }
+  $("signals").innerHTML = entries.map(([sym, m]) => {
+    const chip = (ok, yes, no) => `<span class="chip ${ok ? "yes" : "no"}">${ok ? "✓ " + yes : "✕ " + no}</span>`;
+    return `<div class=sig><div class=head><span class=sym>${sym}</span><span class=px>${fmt(m.price)}</span></div>
+      ${chip(m.above_trend, "above " + m.labels.trend, "below " + m.labels.trend)}${chip(m.fast_above_slow, m.labels.fast + " above " + m.labels.slow, m.labels.fast + " below " + m.labels.slow)}
+      <p style="font-size:13px;margin:10px 0 6px">${m.status}</p>
+      <dl class="kv"><dt>${m.labels.fast} / ${m.labels.slow} / ${m.labels.trend}</dt><dd>${fmt(m.ema_fast, 0)} / ${fmt(m.ema_slow, 0)} / ${fmt(m.ema_trend, 0)}</dd>
+      <dt>Last closed candle</dt><dd>${t(m.candle_time)}</dd><dt>Next decision</dt><dd>${t(m.next_check)}</dd></dl></div>`;
+  }).join("");
 }
 
 let points = [];
@@ -175,12 +229,12 @@ function drawChart(rows) {
   if (rows.length < 2) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" fill="#9c9c9c" font-size="13" text-anchor="middle">Equity history appears once the bot has run for a few minutes.</text>`; return; }
   const xs = rows.map(r => r.ts), ys = rows.map(r => r.equity);
   const x0 = xs[0], x1 = xs[xs.length - 1];
-  let y0 = Math.min(...ys), y1 = Math.max(...ys); const m = (y1 - y0) * 0.1 || y1 * 0.01; y0 -= m; y1 += m;
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); const m = (y1 - y0) * 0.1 || y1 * 0.01; y0 -= m; y1 += m; const yd = y1 - y0 < 50 ? 2 : 0;
   const X = v => pad.l + (v - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = v => pad.t + (1 - (v - y0) / (y1 - y0)) * (H - pad.t - pad.b);
   points = rows.map(r => ({ x: X(r.ts), y: Y(r.equity), r }));
   let g = "";
   for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v);
-    g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#2a2b2f" stroke-width="1"/><text x="${pad.l - 8}" y="${yy + 4}" fill="#9c9c9c" font-size="11" text-anchor="end">${fmt(v, 0)}</text>`; }
+    g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#2a2b2f" stroke-width="1"/><text x="${pad.l - 8}" y="${yy + 4}" fill="#9c9c9c" font-size="11" text-anchor="end">${fmt(v, yd)}</text>`; }
   for (let i = 0; i <= 4; i++) { const v = x0 + (x1 - x0) * i / 4;
     g += `<text x="${X(v)}" y="${H - 6}" fill="#9c9c9c" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${t(v)}</text>`; }
   const d = points.map((p, i) => (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join("");

@@ -67,3 +67,13 @@ def test_daily_loss_pauses_entries(tmp_path):
     st.set("paused_reason", None)
     eng.risk_gate(st.get("last_equity"))
     assert st.get("paused_reason") == "daily_loss"
+
+
+def test_dashboard_snapshots(tmp_path):
+    cfg, ex, st, eng = make(tmp_path)
+    eng.step()
+    acct = st.get("account")
+    assert acct["free_quote"] == 10_000 and acct["can_trade"]
+    m = st.get("market")["BTCUSDT"]
+    assert m["price"] > 0 and m["status"]
+    assert st.get("connection")["ok"]

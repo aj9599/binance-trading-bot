@@ -21,6 +21,15 @@ class FakeBinance(Binance):
     def klines(self, symbol, interval, limit=500):
         return self.df.iloc[max(0, self.i - limit):self.i].reset_index(drop=True)
     def price(self, symbol): return float(self.df["close"].iloc[self.i - 1])
+    def account(self):
+        b = self.balances()
+        return {"canTrade": True, "permissions": ["SPOT"],
+                "balances": [{"asset": k, "free": str(b["_free_" + k]), "locked": str(v - b["_free_" + k])}
+                             for k, v in self.bal.items()]}
+
+    def all_prices(self):
+        return {"BTCUSDT": self.price("BTCUSDT")}
+
     def balances(self):
         locked = {}
         for o in self.orders.values():
