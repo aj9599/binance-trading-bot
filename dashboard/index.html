@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Trading bot">
+<meta name="theme-color" content="#111214">
 <title>Trading bot</title>
 <style>
   :root {
@@ -39,6 +42,11 @@
   .card h2 small { color: var(--text-secondary); font-weight: 400; margin-left: 8px; }
   .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
   @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  @media (max-width: 600px) {
+    header { padding: 14px 16px; gap: 10px; } main { padding: 16px 12px 40px; gap: 14px; }
+    .tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .tile { padding: 12px 14px; } .tile .value { font-size: 21px; }
+    .card { padding: 14px; } .chart-wrap { height: 200px; }
+  }
   table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
   th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); }
   td { padding: 7px 8px; border-bottom: 1px solid #1f2023; }
@@ -235,8 +243,9 @@ function drawChart(rows) {
   let g = "";
   for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v);
     g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#2a2b2f" stroke-width="1"/><text x="${pad.l - 8}" y="${yy + 4}" fill="#9c9c9c" font-size="11" text-anchor="end">${fmt(v, yd)}</text>`; }
-  for (let i = 0; i <= 4; i++) { const v = x0 + (x1 - x0) * i / 4;
-    g += `<text x="${X(v)}" y="${H - 6}" fill="#9c9c9c" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${t(v)}</text>`; }
+  const nx = W < 600 ? 1 : 4;
+  for (let i = 0; i <= nx; i++) { const v = x0 + (x1 - x0) * i / nx;
+    g += `<text x="${X(v)}" y="${H - 6}" fill="#9c9c9c" font-size="11" text-anchor="${i === 0 ? "start" : i === nx ? "end" : "middle"}">${t(v)}</text>`; }
   const d = points.map((p, i) => (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join("");
   svg.innerHTML = g + `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>` +
     `<line id="xh" y1="${pad.t}" y2="${H - pad.b}" stroke="#9c9c9c" stroke-width="1" visibility="hidden"/>` +
