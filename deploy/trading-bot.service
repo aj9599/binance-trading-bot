@@ -1,0 +1,16 @@
+# systemd unit for a Raspberry Pi / Linux box.
+# sudo cp deploy/trading-bot.service /etc/systemd/system/ && sudo systemctl enable --now trading-bot
+[Unit]
+Description=Binance trading bot + dashboard
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=pi
+WorkingDirectory=/home/pi/binance-trading-bot
+ExecStart=/home/pi/binance-trading-bot/.venv/bin/python run.py
+Restart=always
+RestartSec=15
+
+[Install]
+WantedBy=multi-user.target

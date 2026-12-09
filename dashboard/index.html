@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Trading bot</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #111214; --surface-1: #191919; --surface-2: #222326; --border: #2e3034;
+    --text-primary: #efefef; --text-secondary: #9c9c9c;
+    --series-1: #338ced; --good: #0aac23; --critical: #eb6263; --warning: #d28e05;
+    --radius: 12px;
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text-primary); }
+  header { display: flex; align-items: center; gap: 16px; padding: 18px 28px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+  h1 { font-size: 18px; margin: 0; font-weight: 600; letter-spacing: .2px; }
+  .badge { font-size: 12px; padding: 3px 10px; border-radius: 99px; border: 1px solid var(--border); color: var(--text-secondary); }
+  .badge.live { color: #fff; background: #8f1d1e; border-color: #8f1d1e; }
+  .badge.demo { color: var(--text-primary); }
+  .spacer { flex: 1; }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-secondary); }
+  .dot.on { background: var(--good); } .dot.off { background: var(--critical); } .dot.pause { background: var(--warning); }
+  button { font: inherit; font-size: 13px; border-radius: 8px; padding: 8px 14px; cursor: pointer; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+  button:hover { border-color: var(--text-secondary); }
+  button.danger { background: #5a1415; border-color: #8f1d1e; }
+  main { padding: 24px 28px 48px; max-width: 1280px; margin: 0 auto; display: grid; gap: 20px; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 14px; }
+  .tile, .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); }
+  .tile { padding: 16px 18px; }
+  .tile .label { font-size: 12px; color: var(--text-secondary); text-transform: uppercase; letter-spacing: .6px; }
+  .tile .value { font-size: 26px; font-weight: 600; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .tile .sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; font-variant-numeric: tabular-nums; }
+  .card { padding: 18px; }
+  .card h2 { font-size: 14px; font-weight: 600; margin: 0 0 12px; }
+  .card h2 small { color: var(--text-secondary); font-weight: 400; margin-left: 8px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .grid2 { grid-template-columns: 1fr; } }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--text-secondary); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  td { padding: 7px 8px; border-bottom: 1px solid #1f2023; }
+  td.num, th.num { text-align: right; }
+  .pos { color: var(--good); } .neg { color: var(--critical); }
+  .empty { color: var(--text-secondary); font-size: 13px; padding: 10px 0; }
+  .chart-wrap { position: relative; height: 260px; }
+  svg { display: block; width: 100%; height: 100%; }
+  .tip { position: absolute; pointer-events: none; background: var(--surface-2); border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; font-size: 12px; white-space: nowrap; display: none; }
+  .events { max-height: 260px; overflow: auto; font-size: 12px; font-family: ui-monospace, Menlo, monospace; }
+  .events div { padding: 4px 0; border-bottom: 1px solid #1f2023; color: var(--text-secondary); }
+  .events .warn { color: var(--warning); } .events .error { color: var(--critical); }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; }
+  .modal .box { background: var(--surface-1); border: 1px solid var(--border); border-radius: var(--radius); padding: 22px; max-width: 420px; }
+  .modal p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; }
+  .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 14px; }
+  input { font: inherit; padding: 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); width: 100%; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Trading bot</h1>
+  <span id="mode" class="badge">…</span>
+  <span id="market" class="badge">…</span>
+  <div class="spacer"></div>
+  <div class="status"><span id="dot" class="dot"></span><span id="statusText">connecting…</span></div>
+  <button id="toggle">…</button>
+  <button id="kill" class="danger" title="Disable the bot and market-sell every position it opened">Kill switch</button>
+</header>
+
+<main>
+  <section class="tiles">
+    <div class="tile"><div class="label">Equity</div><div class="value" id="equity">–</div><div class="sub" id="equitySub"></div></div>
+    <div class="tile"><div class="label">Today</div><div class="value" id="day">–</div><div class="sub" id="daySub"></div></div>
+    <div class="tile"><div class="label">Total P&amp;L</div><div class="value" id="total">–</div><div class="sub" id="totalSub"></div></div>
+    <div class="tile"><div class="label">Closed trades</div><div class="value" id="ntrades">–</div><div class="sub" id="winrate"></div></div>
+    <div class="tile"><div class="label">Drawdown from peak</div><div class="value" id="dd">–</div><div class="sub" id="ddSub"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Equity <small id="eqRange"></small></h2>
+    <div class="chart-wrap" id="chartWrap"><svg id="chart" role="img" aria-label="Account equity over time"></svg><div class="tip" id="tip"></div></div>
+  </section>
+
+  <section class="card">
+    <h2>Open positions</h2>
+    <div id="positions"></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>Trade log</h2><div id="trades" style="max-height:320px;overflow:auto"></div></div>
+    <div class="card"><h2>Bot events</h2><div class="events" id="events"></div></div>
+  </section>
+</main>
+
+<div class="modal" id="killModal"><div class="box">
+  <h2>Close everything?</h2>
+  <p>This disables the bot, cancels its stop orders and market-sells every position the bot opened. Coins you bought yourself are not touched.</p>
+  <div class="row"><button id="killNo">Cancel</button><button class="danger" id="killYes">Close all &amp; stop</button></div>
+</div></div>
+
+<div class="modal" id="tokenModal"><div class="box">
+  <h2>Dashboard token</h2>
+  <p>This dashboard is protected. Enter the DASHBOARD_TOKEN from the bot's .env file.</p>
+  <input id="tokenInput" type="password" autocomplete="off">
+  <div class="row"><button id="tokenOk">Save</button></div>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+let token = localStorage.getItem("botToken") || "";
+let state = null;
+
+async function api(path, opts = {}) {
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", "X-Token": token, ...(opts.headers || {}) } });
+  if (r.status === 401) { $("tokenModal").style.display = "flex"; throw new Error("auth"); }
+  return r.json();
+}
+const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
+const signed = v => v == null ? "–" : (v >= 0 ? "+" : "−") + fmt(Math.abs(v));
+const cls = v => v > 0 ? "pos" : v < 0 ? "neg" : "";
+const t = ts => new Date(ts * 1000).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+
+function setPnl(el, v, base) {
+  el.textContent = signed(v);
+  el.className = "value " + cls(v);
+  return base ? (v / base * 100).toFixed(2) + "%" : "";
+}
+
+async function refresh() {
+  try {
+    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity"), api("/api/trades"), api("/api/events")]);
+    state = s;
+    $("mode").textContent = s.mode.toUpperCase();
+    $("mode").className = "badge " + (s.mode === "live" ? "live" : "demo");
+    $("market").textContent = s.symbols.join(" · ") + " · " + s.interval;
+    const stale = s.heartbeat_age == null || s.heartbeat_age > 180;
+    let text, dot;
+    if (stale) { text = "bot not running"; dot = "off"; }
+    else if (!s.enabled) { text = "disabled"; dot = "off"; }
+    else if (s.paused_reason) { text = "paused: daily loss limit"; dot = "pause"; }
+    else { text = "running"; dot = "on"; }
+    $("statusText").textContent = text; $("dot").className = "dot " + dot;
+    $("toggle").textContent = s.enabled ? "Turn bot off" : "Turn bot on";
+
+    $("equity").textContent = fmt(s.equity);
+    $("equitySub").textContent = "USDT · started at " + fmt(s.start_equity);
+    $("daySub").textContent = setPnl($("day"), s.day_pnl, s.equity - s.day_pnl) + " · limit −" + (s.limits.max_daily_loss_pct * 100) + "%";
+    $("totalSub").textContent = setPnl($("total"), s.total_pnl, s.start_equity) + " · realized " + signed(s.realized_pnl);
+    $("ntrades").textContent = s.closed_trades;
+    $("winrate").textContent = s.win_rate == null ? "no closed trades yet" : s.win_rate.toFixed(0) + "% winners";
+    const dd = s.peak_equity ? (s.equity / s.peak_equity - 1) * 100 : 0;
+    $("dd").textContent = dd.toFixed(2) + "%"; $("dd").className = "value " + (dd < 0 ? "neg" : "");
+    $("ddSub").textContent = "bot stops at −" + (s.limits.max_drawdown_pct * 100) + "%";
+
+    $("positions").innerHTML = s.positions.length ? `<table><tr><th>Symbol</th><th class=num>Qty</th><th class=num>Entry</th><th class=num>Price</th><th class=num>Stop</th><th class=num>Value</th><th class=num>Unrealized</th><th>Opened</th></tr>` +
+      s.positions.map(p => `<tr><td>${p.symbol}</td><td class=num>${fmt(p.qty, 5)}</td><td class=num>${fmt(p.entry)}</td><td class=num>${fmt(p.price)}</td><td class=num>${fmt(p.stop)}</td><td class=num>${fmt(p.value)}</td><td class="num ${cls(p.upnl)}">${signed(p.upnl)} (${p.upnl_pct.toFixed(2)}%)</td><td>${t(p.opened_at)}</td></tr>`).join("") + `</table>`
+      : `<div class=empty>No open positions. The bot waits for a trend signal on a closed ${s.interval} candle.</div>`;
+
+    $("trades").innerHTML = trades.length ? `<table><tr><th>Time</th><th>Symbol</th><th>Side</th><th class=num>Qty</th><th class=num>Price</th><th class=num>P&amp;L</th><th>Reason</th></tr>` +
+      trades.map(x => `<tr><td>${t(x.ts)}</td><td>${x.symbol}</td><td>${x.side}</td><td class=num>${fmt(x.qty, 5)}</td><td class=num>${fmt(x.price)}</td><td class="num ${cls(x.pnl)}">${x.pnl == null ? "" : signed(x.pnl)}</td><td>${x.reason}</td></tr>`).join("") + `</table>`
+      : `<div class=empty>No trades yet.</div>`;
+
+    $("events").innerHTML = events.map(e => `<div class="${e.level}">${t(e.ts)} · ${e.msg.replace(/</g, "&lt;")}</div>`).join("") || `<div>No events yet.</div>`;
+    drawChart(eq);
+  } catch (e) {
+    if (e.message !== "auth") { $("statusText").textContent = "dashboard can't reach the bot"; $("dot").className = "dot off"; }
+  }
+}
+
+let points = [];
+function drawChart(rows) {
+  const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight, pad = { l: 64, r: 12, t: 10, b: 26 };
+  if (rows.length < 2) { svg.innerHTML = `<text x="${W/2}" y="${H/2}" fill="#9c9c9c" font-size="13" text-anchor="middle">Equity history appears once the bot has run for a few minutes.</text>`; return; }
+  const xs = rows.map(r => r.ts), ys = rows.map(r => r.equity);
+  const x0 = xs[0], x1 = xs[xs.length - 1];
+  let y0 = Math.min(...ys), y1 = Math.max(...ys); const m = (y1 - y0) * 0.1 || y1 * 0.01; y0 -= m; y1 += m;
+  const X = v => pad.l + (v - x0) / (x1 - x0) * (W - pad.l - pad.r), Y = v => pad.t + (1 - (v - y0) / (y1 - y0)) * (H - pad.t - pad.b);
+  points = rows.map(r => ({ x: X(r.ts), y: Y(r.equity), r }));
+  let g = "";
+  for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v);
+    g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#2a2b2f" stroke-width="1"/><text x="${pad.l - 8}" y="${yy + 4}" fill="#9c9c9c" font-size="11" text-anchor="end">${fmt(v, 0)}</text>`; }
+  for (let i = 0; i <= 4; i++) { const v = x0 + (x1 - x0) * i / 4;
+    g += `<text x="${X(v)}" y="${H - 6}" fill="#9c9c9c" font-size="11" text-anchor="${i === 0 ? "start" : i === 4 ? "end" : "middle"}">${t(v)}</text>`; }
+  const d = points.map((p, i) => (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join("");
+  svg.innerHTML = g + `<path d="${d}" fill="none" stroke="var(--series-1)" stroke-width="2" stroke-linejoin="round"/>` +
+    `<line id="xh" y1="${pad.t}" y2="${H - pad.b}" stroke="#9c9c9c" stroke-width="1" visibility="hidden"/>` +
+    `<circle id="xd" r="5" fill="var(--series-1)" stroke="var(--surface-1)" stroke-width="2" visibility="hidden"/>`;
+  $("eqRange").textContent = t(x0) + " – " + t(x1);
+}
+$("chartWrap").addEventListener("mousemove", ev => {
+  if (!points.length) return;
+  const rect = $("chart").getBoundingClientRect(), mx = ev.clientX - rect.left;
+  let best = points[0]; for (const p of points) if (Math.abs(p.x - mx) < Math.abs(best.x - mx)) best = p;
+  const xh = $("xh"), xd = $("xd"); if (!xh) return;
+  xh.setAttribute("x1", best.x); xh.setAttribute("x2", best.x); xh.setAttribute("visibility", "visible");
+  xd.setAttribute("cx", best.x); xd.setAttribute("cy", best.y); xd.setAttribute("visibility", "visible");
+  const tip = $("tip"); tip.style.display = "block";
+  tip.innerHTML = `<b>${fmt(best.r.equity)} USDT</b><br><span style="color:#9c9c9c">${t(best.r.ts)}</span>`;
+  tip.style.left = Math.min(best.x + 12, rect.width - tip.offsetWidth - 4) + "px"; tip.style.top = Math.max(best.y - 40, 0) + "px";
+});
+$("chartWrap").addEventListener("mouseleave", () => { $("tip").style.display = "none"; const xh = $("xh"); if (xh) { xh.setAttribute("visibility", "hidden"); $("xd").setAttribute("visibility", "hidden"); } });
+
+$("toggle").onclick = async () => { if (state) { await api("/api/bot", { method: "POST", body: JSON.stringify({ enabled: !state.enabled }) }); refresh(); } };
+$("kill").onclick = () => $("killModal").style.display = "flex";
+$("killNo").onclick = () => $("killModal").style.display = "none";
+$("killYes").onclick = async () => { $("killModal").style.display = "none"; await api("/api/kill", { method: "POST" }); refresh(); };
+$("tokenOk").onclick = () => { token = $("tokenInput").value; localStorage.setItem("botToken", token); $("tokenModal").style.display = "none"; refresh(); };
+window.addEventListener("resize", refresh);
+refresh(); setInterval(refresh, 10000);
+</script>
+</body>
+</html>

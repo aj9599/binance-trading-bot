@@ -1,0 +1,12 @@
+{
+  "final_equity": 22773.76,
+  "total_return_pct": 127.7,
+  "cagr_pct": 12.6,
+  "max_drawdown_pct": -8.4,
+  "sharpe": 1.19,
+  "trades": 164,
+  "win_rate_pct": 40.2,
+  "profit_factor": 2.11,
+  "buy_hold_return_pct": 952.1,
+  "buy_hold_max_drawdown_pct": -79.6
+}

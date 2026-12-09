@@ -1,0 +1,98 @@
+# Binance trading bot
+
+An automated **spot** trading bot for Binance (no leverage, long only) with risk controls and a live dashboard.
+It starts on **Binance Demo Mode** with fake money. Real money is locked until you explicitly unlock it.
+
+![Dashboard](docs/dashboard.png)
+
+> **Risk warning.** No bot guarantees profit. Most retail trading bots lose money after fees.
+> The backtest below is history, not a forecast. Only ever trade money you can afford to lose.
+
+## What it does
+
+| Part | What |
+|---|---|
+| Strategy (`bot/strategy.py`) | Trend following on 4h candles: buy when EMA20 crosses above EMA50 while price is above EMA200. Exit on the opposite cross or a stop. |
+| Stop-loss | 2.5 × ATR below entry, placed **on the exchange** (so it works even if the bot is offline), trailed upward at 3 × ATR below the highest close. |
+| Risk (`bot/risk.py`) | Max 1% of equity lost per trade · max 30% of equity in one coin · max 2 positions · −3% in a day pauses new trades until the next UTC day · −15% from peak disables the bot. |
+| Kill switch | Dashboard button: disables the bot and market-sells every position **the bot opened**. Your own coins are never touched. |
+| Dashboard | Equity, today's and total P&L, drawdown, equity curve, open positions with stops, trade log, event log, on/off switch. |
+| Backtester (`backtest/`) | Same strategy code on Binance history, with 0.1% fees + slippage, next-candle fills, no look-ahead. |
+
+## Backtest (BTC + ETH, Jan 2020 – Nov 2026, 4h, $10,000 start, fees included)
+
+| | Bot | Buy & hold (50/50) |
+|---|---|---|
+| Total return | **+127.7%** (≈12.6%/yr) | +952% |
+| Worst drawdown | **−8.4%** | −79.6% |
+| Trades / win rate | 164 / 40% (profit factor 2.1) | – |
+
+By period: 2020–21 **+87.7%**, 2022–23 **−1.0%** (bear market, stayed flat), 2024–Nov 2026 **+24.7%**.
+Neighbouring parameters give similar results, and the edge survives doubled fees (+111%).
+
+Read this honestly: the bot gives up most of a bull run in exchange for avoiding crashes. It earns money in strong trends
+and treads water in choppy or falling markets. Live results will be worse than the backtest.
+
+Re-run it: `python -m backtest.run` (results in `backtest/results/stats.json`).
+
+## Setup
+
+### 1. Install (Raspberry Pi, Mac or Linux, Python 3.11+)
+
+```bash
+git clone https://github.com/aj9599/binance-trading-bot.git
+cd binance-trading-bot
+python3 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.txt
+python -m pytest -q
+cp .env.example .env
+```
+
+### 2. Create a Demo Mode API key (fake money)
+
+1. Log in to Binance on a desktop browser and open **https://demo.binance.com**.
+2. Go to **API Management** and create a key (HMAC / system-generated).
+3. Allow **Spot trading** only. Leave withdrawals **off**.
+4. Open `.env` **on the bot machine** in a text editor and paste the key and secret into `BINANCE_API_KEY` and `BINANCE_API_SECRET`.
+   Never paste keys into a chat, an issue, or a commit. `.env` is git-ignored.
+
+### 3. Run
+
+```bash
+python run.py
+```
+
+Open http://127.0.0.1:8080. To keep it running on a Pi, use `deploy/trading-bot.service` (instructions inside).
+To view the dashboard from another device on your network, set `DASHBOARD_HOST=0.0.0.0` **and** a long random `DASHBOARD_TOKEN`.
+
+### 4. Going live (later, only after weeks of demo)
+
+1. Create a **new** API key on binance.com with **Spot trading only**, **withdrawals disabled**, and **restricted to your IP**.
+2. Consider a sub-account holding only the money the bot may use, and set `MAX_CAPITAL`.
+3. In `.env`: `BINANCE_MODE=live` and `LIVE_TRADING_CONFIRMED=I_ACCEPT_THE_RISK`. The bot refuses to start live without it.
+
+## Claude tooling in this repo
+
+| | |
+|---|---|
+| `CLAUDE.md` | Safety rules every Claude session follows in this repo |
+| `.mcp.json` | Binance Agentic MCP server, for read-only market/account checks and trades you confirm one by one |
+| `.claude/agents/risk-reviewer.md` | Reviews every strategy/risk change before merge |
+| `.claude/agents/market-analyst.md` | Short read-only market + bot status check |
+| `.claude/skills/backtest` | How to backtest a change honestly |
+| `.claude/skills/bot-ops` | Status, pause/resume, kill switch, logs |
+
+**About the Binance MCP:** it asks you to confirm every order, so it can't run an unattended bot. That's why the bot itself uses
+the regular Binance API with its own key. The MCP connects through a Binance sign-in screen and only acts inside a dedicated
+"Agentic" sub-account. Connect it in Claude Code with `/mcp`.
+
+## Layout
+
+```
+bot/          live engine: strategy, risk, exchange client, SQLite store
+backtest/     historical data loader, backtest engine, CLI
+dashboard/    FastAPI API + single-page dashboard
+tests/        unit + end-to-end tests with a fake exchange
+deploy/       systemd service for a Pi
+run.py        starts bot + dashboard
+```
