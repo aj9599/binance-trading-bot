@@ -16,7 +16,7 @@ It starts on **Binance Demo Mode** with fake money. Real money is locked until y
 | Stop-loss | 2.5 × ATR below entry, placed **on the exchange** (so it works even if the bot is offline), trailed upward at 3 × ATR below the highest close. |
 | Risk (`bot/risk.py`) | Max 1% of equity lost per trade · max 30% of equity in one coin · max 2 positions · −3% in a day pauses new trades until the next UTC day · −15% from peak disables the bot. |
 | Kill switch | Dashboard button: disables the bot and market-sells every position **the bot opened**. Your own coins are never touched. |
-| Dashboard | Equity, today's and total P&L, drawdown, equity curve, open positions with stops, trade log, event log, on/off switch. |
+| Dashboard (German) | Bot balance, today's/total P&L, risk-limit bars, equity chart (24h/7d/30d/all), Binance connection + wallet balances, live market signal per coin, positions with stops, trades, events, pause and emergency stop. Login is remembered per device for a year; installable on the phone home screen with its own icon. |
 | Backtester (`backtest/`) | Same strategy code on Binance history, with 0.1% fees + slippage, next-candle fills, no look-ahead. |
 
 ## Backtest (BTC + ETH, Jan 2020 – Nov 2026, 4h, $10,000 start, fees included)
@@ -32,6 +32,18 @@ Neighbouring parameters give similar results, and the edge survives doubled fees
 
 Read this honestly: the bot gives up most of a bull run in exchange for avoiding crashes. It earns money in strong trends
 and treads water in choppy or falling markets. Live results will be worse than the backtest.
+
+### More coins? (small account, Jan 2020 – Nov 2026)
+
+| Coins / max positions | Return | Worst drawdown | 2022–23 bear | 2024–26 |
+|---|---|---|---|---|
+| BTC only / 1 | +210% | −20.5% | **+21.8%** | **+49.9%** |
+| **BTC + ETH / 2** | **+299%** | **−16.9%** | −2.7% | +39.5% |
+| 5 coins (BTC ETH SOL BNB XRP) / 2 | +277% | −39.2% | −19.3% | +12.9% |
+| 8 coins / 2 | +222% | −49.8% | −32.0% | +12.4% |
+
+Adding altcoins made results worse: they whipsaw more, so a trend-following strategy gets stopped out more often.
+BTC + ETH is the best trade-off; BTC only did best in the last few years.
 
 Re-run it: `python -m backtest.run` (results in `backtest/results/stats.json`).
 

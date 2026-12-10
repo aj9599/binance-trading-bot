@@ -1,27 +1,62 @@
 """Dashboard API + page. Reads the same SQLite file the bot writes."""
+import hmac
 import time
 from pathlib import Path
 
-from fastapi import Depends, FastAPI, Header, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
+from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
 from bot.config import Settings
 from bot.store import Store
 
-PAGE = (Path(__file__).parent / "index.html").read_text()
+HERE = Path(__file__).parent
+PAGE = (HERE / "index.html").read_text()
+STATIC = {  # path -> (file, media type)
+    "favicon.svg": ("static/icon.svg", "image/svg+xml"),
+    "favicon.ico": ("static/icon-32.png", "image/png"),
+    "apple-touch-icon.png": ("static/icon-180.png", "image/png"),
+    "icon-192.png": ("static/icon-192.png", "image/png"),
+    "icon-512.png": ("static/icon-512.png", "image/png"),
+    "manifest.webmanifest": ("static/manifest.webmanifest", "application/manifest+json"),
+}
+COOKIE = "bot_session"
 
 
 def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
 
-    def auth(x_token: str = Header(default="")):
-        if cfg.dashboard_token and x_token != cfg.dashboard_token:
+    def ok(token: str) -> bool:
+        return hmac.compare_digest(token or "", cfg.dashboard_token)
+
+    def auth(x_token: str = Header(default=""), bot_session: str = Cookie(default="")):
+        if cfg.dashboard_token and not (ok(x_token) or ok(bot_session)):
             raise HTTPException(401, "bad token")
 
     @app.get("/", response_class=HTMLResponse)
     def index():
         return PAGE
+
+    for route, (file, media) in STATIC.items():
+        app.add_api_route(f"/{route}", (lambda f=file, m=media: FileResponse(HERE / f, media_type=m,
+                          headers={"Cache-Control": "public, max-age=86400"})), methods=["GET"])
+
+    class Login(BaseModel):
+        token: str
+
+    @app.post("/api/login")
+    def login(body: Login, response: Response):
+        """Remember this device for a year (httpOnly cookie, survives browser restarts)."""
+        if cfg.dashboard_token and not ok(body.token):
+            time.sleep(1)  # slow down guessing
+            raise HTTPException(401, "bad token")
+        response.set_cookie(COOKIE, body.token, max_age=365 * 86400, httponly=True, samesite="strict")
+        return {"ok": True}
+
+    @app.post("/api/logout")
+    def logout(response: Response):
+        response.delete_cookie(COOKIE)
+        return {"ok": True}
 
     @app.get("/api/status", dependencies=[Depends(auth)])
     def status():
@@ -77,13 +112,13 @@ def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
         store.set("enabled", body.enabled)
         if body.enabled:
             store.set("peak_equity", store.get("last_equity"))  # fresh drawdown baseline
-        store.log(f"Bot {'enabled' if body.enabled else 'disabled'} from dashboard.")
+        store.log(f"Bot im Dashboard {'gestartet' if body.enabled else 'pausiert'}.")
         return {"enabled": body.enabled}
 
     @app.post("/api/kill", dependencies=[Depends(auth)])
     def kill():
         store.set("kill_requested", True)
-        store.log("Kill switch pressed on dashboard.", "warn")
+        store.log("Notstopp im Dashboard gedrückt.", "warn")
         return {"ok": True}
 
     return app

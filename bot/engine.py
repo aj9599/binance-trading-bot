@@ -41,16 +41,16 @@ class Engine:
             self.st.set("day_start_equity", equity)
             if self.st.get("paused_reason") == "daily_loss":
                 self.st.set("paused_reason", None)
-                self.st.log("New day: daily-loss pause lifted.")
+                self.st.log("Neuer Tag: Tageslimit-Pause aufgehoben.")
         peak = max(self.st.get("peak_equity", equity), equity)
         self.st.set("peak_equity", peak)
         if daily_loss_hit(self.st.get("day_start_equity", equity), equity, self.cfg.risk) \
                 and self.st.get("paused_reason") is None:
             self.st.set("paused_reason", "daily_loss")
-            self.st.log("Max daily loss reached: no new trades until tomorrow (UTC).", "warn")
+            self.st.log("Tageslimit erreicht: keine neuen Trades bis zum Tageswechsel (Mitternacht UTC).", "warn")
         if drawdown_hit(peak, equity, self.cfg.risk) and self.st.get("enabled"):
             self.st.set("enabled", False)
-            self.st.log("Max drawdown reached: bot disabled. Stops stay active. Re-enable manually.", "error")
+            self.st.log("Maximaler Verlust vom Höchststand erreicht: Bot pausiert. Stop-Loss-Orders bleiben aktiv. Manuell wieder starten.", "error")
         return bool(self.st.get("enabled")) and self.st.get("paused_reason") is None
 
     # --- orders -------------------------------------------------------------
@@ -62,7 +62,7 @@ class Engine:
         qty = self.ex.round_qty(symbol, position_size(equity, price, stop, free_quote, self.cfg.risk))
         f = self.ex.filters(symbol)
         if qty < f["min_qty"] or qty * self.ex.round_price(symbol, price) < f["min_notional"]:
-            self.st.log(f"{symbol}: signal skipped, size {qty} below exchange minimum.")
+            self.st.log(f"{symbol}: Kaufsignal übersprungen, Menge {qty} unter dem Binance-Minimum.")
             return
         order = self.ex.market_buy(symbol, qty)
         avg, net_qty, quote = fill_summary(order, f["base"])
@@ -72,7 +72,7 @@ class Engine:
         self.st.save_position(dict(symbol=symbol, qty=net_qty, entry=avg, stop=stop, high=avg,
                                    cost=quote, opened_at=time.time(), stop_order_id=so["orderId"]))
         self.st.add_trade(symbol=symbol, side="BUY", qty=net_qty, price=avg, quote=quote, reason="entry")
-        self.st.log(f"{symbol}: BUY {net_qty} @ {avg:.2f}, stop {stop:.2f}")
+        self.st.log(f"{symbol}: KAUF {net_qty} zu {avg:.2f}, Stop-Loss {stop:.2f}")
 
     def close_long(self, symbol, reason):
         p = self.st.positions()[symbol]
@@ -82,7 +82,7 @@ class Engine:
         free = self.ex.balances().get("_free_" + f["base"], 0.0)
         qty = self.ex.round_qty(symbol, min(p["qty"], free))
         if qty <= 0:
-            self.st.log(f"{symbol}: nothing to sell, dropping position record.", "warn")
+            self.st.log(f"{symbol}: nichts zu verkaufen, Position aus der Liste entfernt.", "warn")
             self.st.drop_position(symbol)
             return
         order = self.ex.market_sell(symbol, qty)
@@ -93,7 +93,7 @@ class Engine:
         pnl = quote - p["cost"] * (qty / p["qty"] if p["qty"] else 1)
         self.st.add_trade(symbol=symbol, side="SELL", qty=qty, price=price, quote=quote, pnl=pnl, reason=reason)
         self.st.drop_position(symbol)
-        self.st.log(f"{symbol}: SELL {qty} @ {price:.2f} ({reason}), P&L {pnl:+.2f} {self.cfg.quote_asset}")
+        self.st.log(f"{symbol}: VERKAUF {qty} zu {price:.2f} ({reason}), Gewinn {pnl:+.2f} {self.cfg.quote_asset}")
 
     def sync_stop(self, symbol, p):
         """Detect a filled exchange stop; otherwise keep the stop order alive."""
@@ -107,7 +107,7 @@ class Engine:
             so = self.ex.stop_loss(symbol, self.ex.round_qty(symbol, p["qty"]), p["stop"])
             p["stop_order_id"] = so["orderId"]
             self.st.save_position(p)
-            self.st.log(f"{symbol}: stop order was {o['status']}, re-placed.", "warn")
+            self.st.log(f"{symbol}: Stop-Loss-Order war {o['status']}, neu gesetzt.", "warn")
 
     def trail(self, symbol, p, df):
         last = df.iloc[-1]
@@ -116,19 +116,19 @@ class Engine:
         if new_stop > p["stop"] * 1.002:   # avoid churning tiny moves
             self.ex.cancel(symbol, p["stop_order_id"])
             so = self.ex.stop_loss(symbol, self.ex.round_qty(symbol, p["qty"]), new_stop)
-            self.st.log(f"{symbol}: stop raised {p['stop']:.2f} -> {new_stop:.2f}")
+            self.st.log(f"{symbol}: Stop-Loss nachgezogen {p['stop']:.2f} → {new_stop:.2f}")
             p["stop"], p["stop_order_id"] = new_stop, so["orderId"]
         self.st.save_position(p)
 
     # --- kill switch --------------------------------------------------------
     def kill(self):
         self.st.set("enabled", False)
-        self.st.log("KILL SWITCH: disabling bot and closing all bot positions.", "error")
+        self.st.log("NOTSTOPP: Bot pausiert, alle Bot-Positionen werden verkauft.", "error")
         for s in list(self.st.positions()):
             try:
                 self.close_long(s, "kill")
             except Exception as e:  # keep going for the other symbols
-                self.st.log(f"{s}: kill close failed: {e}", "error")
+                self.st.log(f"{s}: Verkauf beim Notstopp fehlgeschlagen: {e}", "error")
 
     # --- dashboard snapshots --------------------------------------------------
     def snapshot_account(self, every=60):
@@ -229,18 +229,18 @@ class Engine:
                 break
             except Exception as e:
                 self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
-                self.st.log(f"Cannot reach Binance yet ({type(e).__name__}), retrying in 60 s.", "warn")
+                self.st.log(f"Binance noch nicht erreichbar ({type(e).__name__}), neuer Versuch in 60 s.", "warn")
                 time.sleep(60)
-        self.st.log(f"Bot started in {self.cfg.mode.upper()} mode on {', '.join(self.cfg.symbols)} {self.cfg.interval}.")
+        self.st.log(f"Bot gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.cfg.symbols)} auf {self.cfg.interval}-Kerzen.")
         while True:
             try:
                 self.step()
             except BinanceError as e:
-                self.st.log(f"Exchange error: {e}", "error")
+                self.st.log(f"Binance-Fehler: {e}", "error")
                 self._conn_error(str(e))
                 if "-1021" in str(e):
                     self.ex.sync_time()
             except Exception as e:
-                self.st.log("Unexpected error: " + traceback.format_exc(limit=3), "error")
+                self.st.log("Unerwarteter Fehler: " + traceback.format_exc(limit=3), "error")
                 self._conn_error(f"{type(e).__name__}: {e}")
             time.sleep(self.cfg.loop_seconds)
