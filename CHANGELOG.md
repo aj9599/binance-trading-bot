@@ -3,6 +3,10 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.1.1 – 10.12.2026
+- Behoben: Kopfzeile und Menü in der iPhone-App waren immer noch unscharf. Beide haben jetzt einen festen dunklen Hintergrund ohne Weichzeichner
+- Die Seite wird nach einem Update nicht mehr aus dem Zwischenspeicher des iPhones geladen, sondern immer frisch vom Bot
+
 ## 2.1.0 – 10.12.2026
 - Neu: Unter „Märkte“ hat jeder Coin ein Kerzendiagramm (4-Stunden-Kerzen der letzten rund 25 Tage, auf dem Handy rund 15 Tage)
 - Im Diagramm: die Linien EMA20, EMA50 und EMA200, auf die der Bot schaut, Kreise bei frischen Kauf-/Short-Signalen und Dreiecke/Rauten bei den eigenen Ein- und Ausstiegen des Bots
