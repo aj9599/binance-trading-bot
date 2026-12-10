@@ -105,7 +105,9 @@ To view the dashboard from another device on your network, set `DASHBOARD_HOST=0
 1. API key: tick **Enable Futures** (keep withdrawals disabled). Best: a sub-account used only by the bot, because the bot
    closes whole positions of its coins and takes over positions it finds on them.
 2. In the Binance app, transfer USDT from Spot to the **USDⓈ-M futures** wallet.
-3. `.env`: `MARKET=futures`, `LEVERAGE=3`, `SYMBOLS=ETHUSDT`. The bot sets isolated margin, one-way mode and the leverage itself.
+3. Dashboard → **Einstellungen** → Futures (or `.env`: `MARKET=futures`, `LEVERAGE=3`), and pick only ETH under Coins verwalten.
+   Switch first, then transfer the USDT, so the empty old wallet doesn't count as a loss. The bot sets isolated margin,
+   one-way mode and the leverage itself. Switching is only possible with no open position.
 4. Stops are STOP_MARKET orders on Binance that close the whole position. Minimum position value: 20 USDT for ETH, 100 USDT for BTC.
 
 ### 4. Going live (later, only after weeks of demo)

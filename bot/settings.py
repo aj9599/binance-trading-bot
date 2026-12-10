@@ -1,0 +1,82 @@
+"""Settings that can be changed in the dashboard (saved in the database).
+
+The .env values are the defaults. Whatever is saved here overrides them, without a
+restart. The API key, the mode (demo/live) and the live confirmation stay in .env only.
+"""
+from .config import MAX_LEVERAGE, Settings
+
+# name -> (type, min, max). Fractions are stored as fractions (0.06 = 6%).
+LIMITS = {
+    "market": (str, None, None),
+    "leverage": (int, 1, MAX_LEVERAGE),
+    "allow_short": (bool, None, None),
+    "risk_per_trade": (float, 0.001, 0.10),
+    "max_position_pct": (float, 0.05, 3.0),
+    "max_open_positions": (int, 1, 5),
+    "max_daily_loss_pct": (float, 0.01, 0.30),
+    "max_drawdown_pct": (float, 0.05, 0.80),
+}
+RISK_FIELDS = ("risk_per_trade", "max_position_pct", "max_open_positions", "max_daily_loss_pct", "max_drawdown_pct")
+LABELS = {
+    "market": "Markt", "leverage": "Hebel", "allow_short": "Short erlaubt",
+    "risk_per_trade": "Risiko pro Trade", "max_position_pct": "Max. Positionsgrösse",
+    "max_open_positions": "Max. offene Positionen", "max_daily_loss_pct": "Tageslimit",
+    "max_drawdown_pct": "Max. Rückgang",
+}
+
+
+def current(cfg: Settings) -> dict:
+    out = {"market": cfg.market, "leverage": cfg.leverage, "allow_short": cfg.allow_short}
+    out.update({k: getattr(cfg.risk, k) for k in RISK_FIELDS})
+    return out
+
+
+def remember_env(cfg: Settings):
+    """Keep the .env values once, so the dashboard can show and restore them."""
+    if not hasattr(cfg, "env_defaults"):
+        cfg.env_defaults = current(cfg)
+    return cfg.env_defaults
+
+
+def validate(data: dict) -> dict:
+    """Cleaned values, or ValueError with a German message."""
+    out = {}
+    for k, v in data.items():
+        if k not in LIMITS:
+            raise ValueError(f"Unbekannte Einstellung: {k}")
+        typ, lo, hi = LIMITS[k]
+        if k == "market":
+            v = str(v).lower()
+            if v not in ("spot", "futures"):
+                raise ValueError("Markt muss Spot oder Futures sein.")
+        elif typ is bool:
+            v = bool(v)
+        else:
+            try:
+                v = typ(v)
+            except (TypeError, ValueError):
+                raise ValueError(f"{LABELS[k]}: ungültige Zahl.")
+            if not lo <= v <= hi:
+                fmt = (lambda x: f"{x * 100:g} %") if typ is float else str
+                raise ValueError(f"{LABELS[k]} muss zwischen {fmt(lo)} und {fmt(hi)} liegen.")
+        out[k] = v
+    return out
+
+
+def effective(cfg: Settings, store) -> dict:
+    """.env defaults + saved dashboard values, without touching cfg."""
+    eff = dict(remember_env(cfg))
+    try:
+        eff.update(validate(store.get("settings") or {}))
+    except ValueError:
+        pass   # a bad saved value never breaks the bot: fall back to .env
+    return eff
+
+
+def apply(cfg: Settings, store) -> dict:
+    """Put .env defaults + saved dashboard values into cfg. Returns the effective settings."""
+    eff = effective(cfg, store)
+    cfg.market, cfg.leverage, cfg.allow_short = eff["market"], eff["leverage"], eff["allow_short"]
+    for k in RISK_FIELDS:
+        setattr(cfg.risk, k, eff[k])
+    return eff

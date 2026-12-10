@@ -13,6 +13,7 @@ from .config import Settings
 from .exchange import Binance, BinanceError, fill_summary
 from .futures import summarize_trades
 from .risk import daily_loss_hit, drawdown_hit, position_size
+from . import settings
 from .store import Store
 from .strategy import add_indicators, initial_stop, trailed_stop
 
@@ -22,8 +23,11 @@ LIVE_STOP = ("NEW", "TRIGGERING")   # futures algo stop states that still protec
 
 
 class Engine:
-    def __init__(self, cfg: Settings, store: Store, ex: Binance):
+    def __init__(self, cfg: Settings, store: Store, ex: Binance, client_factory=None):
         self.cfg, self.st, self.ex = cfg, store, ex
+        self.client_factory = client_factory   # builds a spot or futures client for cfg (None in tests)
+        settings.apply(cfg, store)
+        self._client_futures = cfg.futures
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
@@ -61,9 +65,9 @@ class Engine:
             if self.st.get("paused_reason") == "daily_loss":
                 self.st.set("paused_reason", None)
                 self.st.log("Neuer Tag: Tageslimit-Pause aufgehoben.")
-        peak = max(self.st.get("peak_equity", equity), equity)
+        peak = max(self.st.get("peak_equity") or equity, equity)
         self.st.set("peak_equity", peak)
-        if daily_loss_hit(self.st.get("day_start_equity", equity), equity, self.cfg.risk) \
+        if daily_loss_hit(self.st.get("day_start_equity") or equity, equity, self.cfg.risk) \
                 and self.st.get("paused_reason") is None:
             self.st.set("paused_reason", "daily_loss")
             self.st.log("Tageslimit erreicht: keine neuen Trades bis zum Tageswechsel (Mitternacht UTC).", "warn")
@@ -397,7 +401,33 @@ class Engine:
                 f"{'Long' if self.cfg.futures else 'Kauf'}, sobald sie darüber kreuzt.")
 
     # --- main loop ----------------------------------------------------------
+    def apply_settings(self):
+        """Pick up settings changed in the dashboard. Switching spot/futures swaps the Binance client."""
+        before = self.cfg.market
+        settings.apply(self.cfg, self.st)
+        if self.cfg.futures == self._client_futures:
+            return
+        if self.st.positions():   # never switch markets with an open position (the dashboard blocks it too)
+            self.cfg.market = before
+            if not self.st.get("switch_blocked_logged"):
+                self.st.log("Markt-Umstellung verschoben: zuerst müssen alle Positionen geschlossen sein.", "warn")
+                self.st.set("switch_blocked_logged", True)
+            return
+        self.st.set("switch_blocked_logged", False)
+        if self.client_factory:
+            ex = self.client_factory(self.cfg)
+            ex.sync_time()
+            self.ex = ex
+        self._client_futures = self.cfg.futures
+        # a different wallet: start the risk baselines and the dashboard snapshots fresh
+        for key in ("account", "market", "peak_equity", "day", "day_start_equity"):
+            self.st.set(key, None)
+        what = f"Futures {self.cfg.leverage}x ({'Long+Short' if self.cfg.shorts else 'nur Long'})" \
+            if self.cfg.futures else "Spot (nur Long)"
+        self.st.log(f"Markt umgestellt auf {what}. Ab jetzt zählt das {'Futures' if self.cfg.futures else 'Spot'}-Wallet.")
+
     def step(self):
+        self.apply_settings()
         if self.st.get("kill_requested"):
             self.st.set("kill_requested", False)
             self.kill()

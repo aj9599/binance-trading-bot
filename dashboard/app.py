@@ -7,6 +7,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
+from bot import settings as bot_settings
 from bot.config import Settings
 from bot.store import Store
 from bot.version import __version__
@@ -27,8 +28,30 @@ COOKIE = "bot_session"
 MAX_COINS = 10
 
 
-def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None) -> FastAPI:
+def _show(key, v):
+    if key == "market":
+        return "Futures" if v == "futures" else "Spot"
+    if key == "allow_short":
+        return "ja" if v else "nein"
+    if key == "leverage":
+        return f"{v}x"
+    if isinstance(v, float):
+        return f"{v * 100:g} %"
+    return str(v)
+
+
+def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None, engine=None) -> FastAPI:
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
+    bot_settings.remember_env(cfg)
+
+    def client():
+        """The bot's current Binance client (it changes when the market is switched)."""
+        return engine.ex if engine is not None else ex
+
+    def price(symbol):
+        if price_fn and engine is None:
+            return price_fn(symbol)
+        return client().price(symbol)
 
     def ok(token: str) -> bool:
         return hmac.compare_digest(token or "", cfg.dashboard_token)
@@ -67,7 +90,7 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
         positions = []
         for s, p in store.positions().items():
             try:
-                px = price_fn(s) if price_fn else p["entry"]
+                px = price(s) if client() is not None or price_fn else p["entry"]
             except Exception:
                 px = p["entry"]
             side = p.get("side") or "long"
@@ -82,7 +105,7 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
         eq = store.get("last_equity", 0) or 0
         first = store.q("SELECT equity FROM equity ORDER BY ts LIMIT 1")
         start = first[0]["equity"] if first else eq
-        day_start = store.get("day_start_equity", eq) or eq
+        day_start = store.get("day_start_equity") or eq
         hb = store.get("heartbeat")
         return {
             "version": __version__, "mode": cfg.mode, "symbols": store.get("symbols") or cfg.symbols, "interval": cfg.interval,
@@ -91,13 +114,16 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
             "equity": eq, "start_equity": start, "total_pnl": eq - start,
             "day_pnl": eq - day_start, "realized_pnl": sum(t["pnl"] or 0 for t in sells),
             "closed_trades": len(sells), "win_rate": len(wins) / len(sells) * 100 if sells else None,
-            "peak_equity": store.get("peak_equity", eq),
+            "peak_equity": store.get("peak_equity") or eq,
             "positions": positions,
             "account": store.get("account"), "market": store.get("market") or {},
             "connection": store.get("connection"), "max_capital": cfg.max_capital,
             "quote_asset": cfg.quote_asset,
             "market_type": cfg.market, "leverage": cfg.leverage if cfg.futures else 1, "shorts": cfg.shorts,
             "limits": vars(cfg.risk),
+            "settings": bot_settings.effective(cfg, store), "active": bot_settings.current(cfg),
+            "env_settings": cfg.env_defaults,
+            "settings_saved": store.get("settings") or {},
         }
 
     @app.get("/api/equity", dependencies=[Depends(auth)])
@@ -116,10 +142,10 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
     @app.get("/api/pairs", dependencies=[Depends(auth)])
     def pairs():
         """Tradable spot pairs against the quote asset, for the coin picker."""
-        if ex is None:
+        if client() is None:
             return []
         try:
-            return sorted(ex.spot_pairs(cfg.quote_asset))
+            return sorted(client().spot_pairs(cfg.quote_asset))
         except Exception as e:
             raise HTTPException(502, f"Binance nicht erreichbar: {e}")
 
@@ -133,8 +159,8 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
             raise HTTPException(400, "Mindestens ein Coin nötig.")
         if len(wanted) > MAX_COINS:
             raise HTTPException(400, f"Höchstens {MAX_COINS} Coins.")
-        if ex is not None:
-            valid = ex.spot_pairs(cfg.quote_asset)
+        if client() is not None:
+            valid = client().spot_pairs(cfg.quote_asset)
             bad = [s for s in wanted if s not in valid]
             if bad:
                 raise HTTPException(400, f"Bei Binance nicht handelbar gegen {cfg.quote_asset}: {', '.join(bad)}")
@@ -144,6 +170,34 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
         store.set("symbols", wanted)
         store.log(f"Coins im Dashboard geändert: {', '.join(old)} → {', '.join(wanted)}")
         return {"symbols": wanted}
+
+    @app.post("/api/settings", dependencies=[Depends(auth)])
+    def save_settings(body: dict):
+        try:
+            new = bot_settings.validate(body)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        if "market" in new and new["market"] != bot_settings.effective(cfg, store)["market"] and store.positions():
+            raise HTTPException(409, "Umschalten geht erst, wenn keine Position mehr offen ist "
+                                     "(warten, bis der Bot verkauft hat, oder Notstopp).")
+        old = bot_settings.effective(cfg, store)
+        store.set("settings", (store.get("settings") or {}) | new)
+        if engine is None:             # dashboard-only: nothing else will apply it
+            bot_settings.apply(cfg, store)
+        changes = [f"{bot_settings.LABELS[k]} {_show(k, old[k])} → {_show(k, v)}" for k, v in new.items() if old[k] != v]
+        if changes:
+            store.log("Einstellungen im Dashboard geändert: " + ", ".join(changes))
+        return {"settings": bot_settings.effective(cfg, store)}
+
+    @app.delete("/api/settings", dependencies=[Depends(auth)])
+    def reset_settings():
+        if cfg.env_defaults["market"] != bot_settings.effective(cfg, store)["market"] and store.positions():
+            raise HTTPException(409, "Umschalten geht erst, wenn keine Position mehr offen ist.")
+        store.set("settings", {})
+        if engine is None:
+            bot_settings.apply(cfg, store)
+        store.log("Einstellungen auf die Werte aus der .env zurückgesetzt.")
+        return {"settings": bot_settings.effective(cfg, store)}
 
     @app.get("/api/update", dependencies=[Depends(auth)])
     def update_check(force: bool = False):
