@@ -3,6 +3,12 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 1.5.0 – 10.12.2026
+- Neuer Bereich „Einstellungen“ im Dashboard: Spot oder Futures, Hebel, Short erlaubt und alle Risiko-Limits direkt umschalten, ohne .env und ohne Neustart
+- Umschalten zwischen Spot und Futures geht nur, wenn keine Position offen ist. Danach starten Tageslimit und Höchststand neu
+- Warnungen, wenn ein Verlust schon das Tageslimit auslöst oder der Bot nach wenigen Verlusten pausieren würde
+- „Werte aus .env“ stellt die ursprünglichen Einstellungen wieder her
+
 ## 1.4.0 – 10.12.2026
 - Neu: Futures-Modus (USDⓈ-M) mit Long **und** Short. Short-Regel ist das Spiegelbild: Kurs unter EMA200 und EMA20 kreuzt unter EMA50
 - Einstellungen in der .env: MARKET=futures, LEVERAGE (1 bis 5), ALLOW_SHORT. Ohne diese Zeilen bleibt alles wie bisher (Spot, nur Long)
