@@ -9,13 +9,14 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY bot ./bot
 COPY dashboard ./dashboard
-COPY run.py .
+COPY run.py start.sh requirements.txt CHANGELOG.md ./
 
-RUN useradd --create-home --uid 1000 bot && mkdir -p /app/state && chown bot /app/state
+# The bot user owns /app so the dashboard's update button can replace the code in place.
+RUN useradd --create-home --uid 1000 bot && mkdir -p /app/state && chown -R bot /app
 USER bot
 
 EXPOSE 8080
 HEALTHCHECK --interval=60s --timeout=10s --start-period=30s --retries=3 \
   CMD python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/', timeout=5)"
 
-CMD ["python", "run.py"]
+CMD ["sh", "start.sh"]

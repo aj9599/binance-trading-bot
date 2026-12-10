@@ -75,5 +75,18 @@ def test_dashboard_snapshots(tmp_path):
     acct = st.get("account")
     assert acct["free_quote"] == 10_000 and acct["can_trade"]
     m = st.get("market")["BTCUSDT"]
-    assert m["price"] > 0 and m["status"]
+    assert m["price"] > 0 and m["decision"]["text"]
+    assert m["decision"]["action"] in ("wait", "buy", "skip", "hold", "sell")
     assert st.get("connection")["ok"]
+
+
+def test_every_candle_gets_a_decision(tmp_path):
+    cfg, ex, st, eng = make(tmp_path)
+    eng.step()
+    seen = set()
+    for _ in range(300):
+        ex.advance(); eng.step()
+        d = st.get("market")["BTCUSDT"]["decision"]
+        assert d["candle"] == st.get("market")["BTCUSDT"]["candle_time"]
+        seen.add(d["action"])
+    assert "wait" in seen

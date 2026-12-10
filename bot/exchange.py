@@ -54,6 +54,15 @@ class Binance:
     def price(self, symbol) -> float:
         return float(self._req("GET", "/api/v3/ticker/price", {"symbol": symbol})["price"])
 
+    def spot_pairs(self, quote="USDT", max_age=3600) -> dict:
+        """All tradable spot pairs for a quote asset: {symbol: base}. Cached for an hour."""
+        cache = getattr(self, "_pairs", None)
+        if not cache or time.time() - cache[0] > max_age:
+            info = self._req("GET", "/api/v3/exchangeInfo", {"permissions": "SPOT", "symbolStatus": "TRADING"})
+            cache = (time.time(), {x["symbol"]: (x["baseAsset"], x["quoteAsset"]) for x in info["symbols"]})
+            self._pairs = cache
+        return {s: b for s, (b, q) in cache[1].items() if q == quote}
+
     def filters(self, symbol) -> dict:
         if symbol not in self._filters:
             info = self._req("GET", "/api/v3/exchangeInfo", {"symbol": symbol})["symbols"][0]

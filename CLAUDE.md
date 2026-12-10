@@ -11,6 +11,7 @@ Code: `bot/` (live engine), `backtest/` (same strategy on history), `dashboard/`
 - Any change to `bot/strategy.py` or `bot/risk.py` must be backtested (`python -m backtest.run`) and reviewed by the `risk-reviewer` agent before it is merged. Report results against buy-and-hold and include fees.
 - Do not loosen risk limits (risk per trade, daily loss, drawdown, position cap) without Arno's explicit approval.
 - Run `python -m pytest -q` before committing.
+- Releases use semantic version numbers (MAJOR.MINOR.PATCH), never commit hashes, in anything Arno sees. Every change that reaches `main` bumps `bot/version.py` and adds a German entry at the top of `CHANGELOG.md` (the dashboard's update button shows those entries). After merging, tag the commit `vX.Y.Z` and create a GitHub release with the same notes.
 
 ## Honesty
 Profit is never guaranteed. Past backtests do not predict the future. Say so when reporting results.

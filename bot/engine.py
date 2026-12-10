@@ -5,6 +5,7 @@ closed candles. The bot only ever touches positions it opened itself (tracked in
 SQLite), so other coins in the account are left alone.
 """
 import datetime as dt
+import threading
 import time
 import traceback
 
@@ -18,8 +19,13 @@ from .strategy import add_indicators, initial_stop, trailed_stop
 class Engine:
     def __init__(self, cfg: Settings, store: Store, ex: Binance):
         self.cfg, self.st, self.ex = cfg, store, ex
+        self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
+
+    def symbols(self) -> list:
+        """Coins chosen in the dashboard (saved in the database), else SYMBOLS from .env."""
+        return self.st.get("symbols") or self.cfg.symbols
 
     # --- account ------------------------------------------------------------
     def equity(self) -> tuple[float, float]:
@@ -56,14 +62,16 @@ class Engine:
     # --- orders -------------------------------------------------------------
     def open_long(self, symbol, df, equity, free_quote):
         if len(self.st.positions()) >= self.cfg.risk.max_open_positions:
-            return
+            return f"Kaufsignal, aber schon {self.cfg.risk.max_open_positions} Position(en) offen (Maximum)."
         price = self.ex.price(symbol)
         stop = initial_stop(price, df["atr"].iloc[-1], self.cfg.strategy)
         qty = self.ex.round_qty(symbol, position_size(equity, price, stop, free_quote, self.cfg.risk))
         f = self.ex.filters(symbol)
         if qty < f["min_qty"] or qty * self.ex.round_price(symbol, price) < f["min_notional"]:
-            self.st.log(f"{symbol}: Kaufsignal übersprungen, Menge {qty} unter dem Binance-Minimum.")
-            return
+            msg = (f"Kaufsignal, aber zu wenig Geld: Order wäre {float(qty) * price:.2f} "
+                   f"{self.cfg.quote_asset}, Binance verlangt mind. {float(f['min_notional']):.0f}.")
+            self.st.log(f"{symbol}: {msg}", "warn")
+            return msg
         order = self.ex.market_buy(symbol, qty)
         avg, net_qty, quote = fill_summary(order, f["base"])
         net_qty = float(self.ex.round_qty(symbol, net_qty))
@@ -73,6 +81,7 @@ class Engine:
                                    cost=quote, opened_at=time.time(), stop_order_id=so["orderId"]))
         self.st.add_trade(symbol=symbol, side="BUY", qty=net_qty, price=avg, quote=quote, reason="entry")
         self.st.log(f"{symbol}: KAUF {net_qty} zu {avg:.2f}, Stop-Loss {stop:.2f}")
+        return f"GEKAUFT {net_qty} zu {avg:.2f}, Stop-Loss bei {stop:.2f}."
 
     def close_long(self, symbol, reason):
         p = self.st.positions()[symbol]
@@ -158,32 +167,53 @@ class Engine:
             "free_quote": next((r["free"] for r in rows if r["asset"] == q), 0.0),
         })
 
-    def snapshot_market(self, symbol, df):
+    def snapshot_market(self, symbol, df, decision=None):
         last = df.iloc[-1]
         p = self.cfg.strategy
         fast_above = bool(last["ema_fast"] > last["ema_slow"])
         above_trend = bool(last["close"] > last["ema_trend"])
-        in_pos = symbol in self.st.positions()
-        if in_pos:
-            status = "In position: holding until stop or bearish crossover"
-        elif fast_above and above_trend:
-            status = "Uptrend already running: waiting for the next fresh crossover (no late entries)"
-        elif above_trend:
-            status = f"Above EMA{p.trend}: waiting for EMA{p.fast} to cross above EMA{p.slow}"
-        else:
-            status = f"Below EMA{p.trend} (no uptrend): bot stays out"
+        pos = self.st.positions().get(symbol)
         candle_len = df["time"].iloc[-1] - df["time"].iloc[-2]
         markets = self.st.get("market") or {}
+        prev = markets.get(symbol, {})
+        try:
+            live_price = self.ex.price(symbol)
+        except Exception:
+            live_price = float(last["close"])
+        # most recent bullish crossover, to show how long the current trend has been running
+        ups = df.index[df["cross_up"]]
+        last_cross = df["time"].iloc[ups[-1]].timestamp() if len(ups) else None
         markets[symbol] = {
-            "price": float(last["close"]), "ema_fast": float(last["ema_fast"]),
-            "ema_slow": float(last["ema_slow"]), "ema_trend": float(last["ema_trend"]),
-            "atr": float(last["atr"]), "fast_above_slow": fast_above, "above_trend": above_trend,
-            "status": status, "in_position": in_pos,
+            "price": live_price, "close": float(last["close"]),
+            "ema_fast": float(last["ema_fast"]), "ema_slow": float(last["ema_slow"]),
+            "ema_trend": float(last["ema_trend"]), "atr": float(last["atr"]),
+            "fast_above_slow": fast_above, "above_trend": above_trend,
+            "fast_gap_pct": (last["ema_fast"] / last["ema_slow"] - 1) * 100,
+            "trend_gap_pct": (last["close"] / last["ema_trend"] - 1) * 100,
+            "last_cross_up": last_cross,
+            "in_position": pos is not None,
+            "stop": pos["stop"] if pos else None, "entry": pos["entry"] if pos else None,
             "candle_time": last["time"].timestamp(),
             "next_check": (last["time"] + 2 * candle_len).timestamp(),
             "labels": {"fast": f"EMA{p.fast}", "slow": f"EMA{p.slow}", "trend": f"EMA{p.trend}"},
+            "decision": decision or prev.get("decision"),
         }
         self.st.set("market", markets)
+
+    def explain_no_entry(self, last, can_enter) -> str:
+        p = self.cfg.strategy
+        gap = (last["ema_fast"] / last["ema_slow"] - 1) * 100
+        if last["entry_signal"] and not can_enter:
+            why = "Bot ist pausiert" if not self.st.get("enabled") else "Tageslimit erreicht"
+            return f"Kaufsignal, aber kein Kauf: {why}."
+        if last["close"] <= last["ema_trend"]:
+            return (f"Kein Kauf: Kurs {(last['close'] / last['ema_trend'] - 1) * 100:+.1f}% unter EMA{p.trend} "
+                    f"(kein Aufwärtstrend).")
+        if last["ema_fast"] > last["ema_slow"]:
+            return (f"Kein Kauf: Aufwärtstrend läuft schon (EMA{p.fast} {gap:+.1f}% über EMA{p.slow}). "
+                    f"Der Bot wartet auf eine frische Kreuzung statt spät einzusteigen.")
+        return (f"Kein Kauf: EMA{p.fast} liegt noch {abs(gap):.1f}% unter EMA{p.slow}. "
+                f"Kauf, sobald sie darüber kreuzt.")
 
     # --- main loop ----------------------------------------------------------
     def step(self):
@@ -195,26 +225,41 @@ class Engine:
         self.st.add_equity(equity)
         self.st.set("last_equity", equity)
         can_enter = self.risk_gate(equity)
-        for symbol in self.cfg.symbols:
+        selected = self.symbols()
+        # also keep managing open positions of coins that were removed from the list
+        for symbol in dict.fromkeys(selected + list(self.st.positions())):
             p = self.st.positions().get(symbol)
             if p:
                 self.sync_stop(symbol, p)
                 p = self.st.positions().get(symbol)
             df = add_indicators(self.ex.klines(symbol, self.cfg.interval, 500), self.cfg.strategy)
-            self.snapshot_market(symbol, df)
             candle = df["time"].iloc[-1].isoformat()
             if self.st.get(f"last_candle:{symbol}") == candle:
+                self.snapshot_market(symbol, df)
                 continue                      # act once per closed candle
             self.st.set(f"last_candle:{symbol}", candle)
             last = df.iloc[-1]
             if p:
                 if last["cross_down"]:
                     self.close_long(symbol, "signal")
+                    text, action = "VERKAUFT: Trend gedreht (EMA-Kreuzung nach unten).", "sell"
                 else:
                     self.trail(symbol, p, df)
+                    p = self.st.positions()[symbol]
+                    text = f"Halten: Trend intakt. Stop-Loss bei {p['stop']:.2f}."
+                    action = "hold"
+            elif symbol not in selected:
+                continue
             elif can_enter and last["entry_signal"]:
                 equity, free_quote = self.equity()
-                self.open_long(symbol, df, equity, free_quote)
+                text = self.open_long(symbol, df, equity, free_quote)
+                action = "buy" if text.startswith("GEKAUFT") else "skip"
+            else:
+                text, action = self.explain_no_entry(last, can_enter), "wait"
+            decision = {"time": time.time(), "candle": last["time"].timestamp(), "action": action, "text": text}
+            self.snapshot_market(symbol, df, decision)
+            if action in ("wait", "hold"):
+                self.st.log(f"{symbol} {self.cfg.interval}-Prüfung: {text}", "check")
         self.st.set("heartbeat", time.time())
         self.st.set("connection", {"ok": True, "last_ok": time.time(), "error": None})
 
@@ -231,10 +276,12 @@ class Engine:
                 self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
                 self.st.log(f"Binance noch nicht erreichbar ({type(e).__name__}), neuer Versuch in 60 s.", "warn")
                 time.sleep(60)
-        self.st.log(f"Bot gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.cfg.symbols)} auf {self.cfg.interval}-Kerzen.")
+        from .version import __version__
+        self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.symbols())} auf {self.cfg.interval}-Kerzen.")
         while True:
             try:
-                self.step()
+                with self.busy:
+                    self.step()
             except BinanceError as e:
                 self.st.log(f"Binance-Fehler: {e}", "error")
                 self._conn_error(str(e))

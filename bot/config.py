@@ -36,6 +36,9 @@ class Settings:
     dashboard_host: str = os.getenv("DASHBOARD_HOST", "127.0.0.1")
     dashboard_port: int = int(os.getenv("DASHBOARD_PORT", "8080"))
     dashboard_token: str = os.getenv("DASHBOARD_TOKEN", "")
+    github_repo: str = os.getenv("GITHUB_REPO", "aj9599/binance-trading-bot")
+    github_token: str = os.getenv("GITHUB_TOKEN", "")
+    github_branch: str = os.getenv("GITHUB_BRANCH", "main")
     strategy: StrategyParams = field(default_factory=StrategyParams)
     risk: RiskParams = field(default_factory=lambda: RiskParams(
         risk_per_trade=_f("RISK_PER_TRADE", "0.01"),
