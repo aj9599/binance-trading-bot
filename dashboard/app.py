@@ -26,7 +26,7 @@ COOKIE = "bot_session"
 MAX_COINS = 10
 
 
-def create_app(cfg: Settings, store: Store, price_fn=None, ex=None) -> FastAPI:
+def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None) -> FastAPI:
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
 
     def ok(token: str) -> bool:
@@ -138,6 +138,27 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None) -> FastAPI:
         store.set("symbols", wanted)
         store.log(f"Coins im Dashboard geändert: {', '.join(old)} → {', '.join(wanted)}")
         return {"symbols": wanted}
+
+    @app.get("/api/update", dependencies=[Depends(auth)])
+    def update_check(force: bool = False):
+        if updater is None:
+            return {"configured": False, "installed": {"sha": None}, "status": store.get("update_status")}
+        try:
+            info = updater.check(force=force)
+        except Exception as e:
+            info = {"configured": True, "error": str(e), "installed": updater.installed()}
+        return info | {"status": store.get("update_status")}
+
+    @app.post("/api/update", dependencies=[Depends(auth)])
+    def update_install():
+        if updater is None or not updater.configured:
+            raise HTTPException(400, "GITHUB_TOKEN fehlt in der .env.")
+        try:
+            updater.install_async()
+        except RuntimeError as e:
+            raise HTTPException(409, str(e))
+        store.log("Update im Dashboard gestartet.")
+        return {"ok": True}
 
     class Toggle(BaseModel):
         enabled: bool

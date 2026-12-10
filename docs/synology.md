@@ -63,6 +63,28 @@ the first trade only happens when a trend signal appears on a closed 4h candle, 
 - The dashboard needs the token for every data request and for the on/off and kill buttons.
 - Want to check it from outside? Use a VPN into your home network (e.g. Synology VPN Server or Tailscale) instead.
 
+## One-click updates (set up once)
+
+After this, new versions are installed with a button on the dashboard: no more stopping containers or deleting images.
+
+1. **Create a read-only GitHub token** (the repo is private, so the NAS needs permission to download it):
+   GitHub → your picture → **Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token**
+   - Name: `NAS Trading Bot`, Expiration: 1 year
+   - Repository access: **Only select repositories** → `binance-trading-bot`
+   - Permissions → Repository permissions → **Contents: Read-only** (nothing else)
+   - **Generate token** and copy it. Don't paste it into a chat.
+2. Add it to `.env` on the NAS: `GITHUB_TOKEN=github_pat_…`
+3. Do the manual update **one last time** (upload the new files, delete container and image, Build, Start), so the
+   update function is inside the container.
+
+From then on the dashboard shows **⬆ Update** at the top when a new version exists. Open *Software-Update*, read what's
+new, press **Update installieren**. The bot downloads the new version from GitHub, checks it, installs it and restarts
+(about 30 seconds). Stop-loss orders stay active on Binance meanwhile. If the new version doesn't start, the previous one
+is restored automatically.
+
+The token can only read this one repository. It can't change code or touch anything else on GitHub.
+When it expires, create a new one and replace it in `.env`.
+
 ## Everyday use
 
 | Task | How |
@@ -71,7 +93,7 @@ the first trade only happens when a trend signal appears on a closed 4h candle, 
 | Pause new trades | Dashboard → **Turn bot off** (stop-losses on Binance stay active) |
 | Close everything | Dashboard → **Kill switch** |
 | Stop the container | Container Manager → **Project** → select → **Stop** |
-| Update to new code | Download the new ZIP, upload/overwrite the files (keep `.env`), then **Project → Action → Build** and start it again. Trade history is kept in the `bot-state` volume. |
+| Update to new code | Dashboard → **Software-Update → Update installieren** (after the one-time setup above). Manual way: upload the new files (keep `.env`), stop the project, delete the container and the image, then **Action → Build** and **Start**. Trade history is kept in the `bot-state` volume. |
 | Change settings | Edit `.env` (DSM **Text Editor** package or re-upload), then stop and start the project |
 
 ## Troubleshooting

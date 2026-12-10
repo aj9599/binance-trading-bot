@@ -5,6 +5,7 @@ closed candles. The bot only ever touches positions it opened itself (tracked in
 SQLite), so other coins in the account are left alone.
 """
 import datetime as dt
+import threading
 import time
 import traceback
 
@@ -18,6 +19,7 @@ from .strategy import add_indicators, initial_stop, trailed_stop
 class Engine:
     def __init__(self, cfg: Settings, store: Store, ex: Binance):
         self.cfg, self.st, self.ex = cfg, store, ex
+        self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
 
@@ -277,7 +279,8 @@ class Engine:
         self.st.log(f"Bot gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.symbols())} auf {self.cfg.interval}-Kerzen.")
         while True:
             try:
-                self.step()
+                with self.busy:
+                    self.step()
             except BinanceError as e:
                 self.st.log(f"Binance-Fehler: {e}", "error")
                 self._conn_error(str(e))
