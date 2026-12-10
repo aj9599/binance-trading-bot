@@ -11,7 +11,7 @@ from bot.config import Settings
 from bot.engine import Engine
 from bot.exchange import Binance
 from bot.futures import BinanceFutures
-from bot import areas, settings
+from bot import areas, releases, settings
 from bot.store import Store
 from bot.updater import Updater
 from bot.version import __version__
@@ -25,7 +25,7 @@ def main():
     cfg = Settings()
     stores = areas.open_stores(cfg)          # spot -> bot.db, futures -> bot-futures.db
     store = stores["spot"]                   # update status and global state live here
-    rolled = Path(__file__).with_name(".rolled_back")
+    rolled = releases.releases_dir() / "rolled_back"     # written by launch.py
     if rolled.exists():
         store.log("Das letzte Update ist nicht sauber gestartet und wurde automatisch rückgängig gemacht.", "error")
         store.set("update_status", {"state": "error", "text": "Update rückgängig gemacht: die neue Version startete nicht."})

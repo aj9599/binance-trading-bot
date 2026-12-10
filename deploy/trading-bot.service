@@ -8,7 +8,7 @@ Wants=network-online.target
 [Service]
 User=pi
 WorkingDirectory=/home/pi/binance-trading-bot
-ExecStart=/home/pi/binance-trading-bot/.venv/bin/python run.py
+ExecStart=/home/pi/binance-trading-bot/.venv/bin/python launch.py
 Restart=always
 RestartSec=15
 

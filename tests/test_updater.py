@@ -2,11 +2,17 @@ from bot.version import __version__
 import base64
 import io
 import json
+import os
 import shutil
+import subprocess
+import sys
+
+import pytest
 import tarfile
 from pathlib import Path
 
 from bot.store import Store
+from bot.releases import pick
 from bot.updater import Updater
 
 REPO = Path(__file__).resolve().parent.parent
@@ -27,7 +33,7 @@ CHANGELOG = "# Änderungen\n\n## 9.0.0 – 11.12.2026\n- Neue Sache\n- Noch eine
 def make_tarball(root: Path, marker: str) -> bytes:
     buf = io.BytesIO()
     with tarfile.open(fileobj=buf, mode="w:gz") as tar:
-        for name in ("bot", "dashboard", "run.py", "requirements.txt", "start.sh"):
+        for name in ("bot", "dashboard", "run.py", "launch.py", "requirements.txt", "start.sh"):
             tar.add(root / name, arcname=f"aj9599-binance-trading-bot-abc1234/{name}",
                     filter=lambda t: None if t.name.endswith("version.py") else t)
         for path, text in (("bot/MARKER", marker), ("bot/version.py", VERSION_SRC), ("CHANGELOG.md", CHANGELOG)):
@@ -54,32 +60,47 @@ def fake_get(tarball):
 
 
 def app_copy(tmp_path):
+    """The image's code, made read-only like on the Synology (Permission denied on every file)."""
     app = tmp_path / "app"
     app.mkdir()
     for name in ("bot", "dashboard"):
         shutil.copytree(REPO / name, app / name, ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ("run.py", "requirements.txt", "start.sh"):
+    for name in ("run.py", "launch.py", "requirements.txt", "start.sh"):
         shutil.copy2(REPO / name, app / name)
+    lock(app)
     return app
+
+
+def lock(path: Path, writable=False):
+    for p in [path, *path.rglob("*")]:
+        mode = p.stat().st_mode
+        p.chmod(mode | 0o200 if writable else mode & ~0o222)
+
+
+def updater(tmp_path, app, **kw):
+    st = Store(str(tmp_path / "state" / "s.db"))
+    return st, Updater(st, "aj9599/binance-trading-bot", "tok", app_dir=app, rel_dir=tmp_path / "state" / "releases",
+                       launcher=True, **kw)
 
 
 def test_check_and_install(tmp_path, monkeypatch):
     app = app_copy(tmp_path)
     monkeypatch.setattr(Updater, "_get", fake_get(make_tarball(REPO, "v2")))
     exited = []
-    st = Store(str(tmp_path / "s.db"))
-    up = Updater(st, "aj9599/binance-trading-bot", "tok", app_dir=app, exit_fn=lambda: exited.append(1))
+    st, up = updater(tmp_path, app, exit_fn=lambda: exited.append(1))
     info = up.check()
     assert info["update_available"] and info["installed"]["version"] == __version__
     assert info["latest"]["version"] == "9.0.0" and [c["version"] for c in info["changes"]] == ["9.0.0"]
     assert info["changes"][0]["items"] == ["Neue Sache", "Noch eine"]
     up.install()
-    assert (app / "bot" / "MARKER").read_text() == "v2"
-    assert up.installed()["version"] == "9.0.0"
-    assert json.loads((app / "VERSION").read_text())["sha"].startswith("abc1234")
-    assert (app / ".previous" / "bot" / "engine.py").exists()
-    assert (app / ".just_updated").exists() and exited == [1]
+    rel = tmp_path / "state" / "releases"
+    cur = rel / (rel / "current").read_text()
+    assert cur.name == "9.0.0-abc1234" and (cur / "bot" / "MARKER").read_text() == "v2"
+    assert not (app / "bot" / "MARKER").exists()                  # the image's files are never touched
+    assert (rel / "previous").read_text() == "" and (rel / "just_updated").exists() and exited == [1]
+    assert up.installed()["version"] == "9.0.0" and up.installed()["sha"].startswith("abc1234")
     assert up.check(force=True)["update_available"] is False
+    lock(app, writable=True)
 
 
 def test_broken_download_keeps_old_version(tmp_path, monkeypatch):
@@ -90,12 +111,13 @@ def test_broken_download_keeps_old_version(tmp_path, monkeypatch):
         info = tarfile.TarInfo("wrap/README.md"); info.size = 1
         tar.addfile(info, io.BytesIO(data))
     monkeypatch.setattr(Updater, "_get", fake_get(buf.getvalue()))
-    st = Store(str(tmp_path / "s.db"))
-    up = Updater(st, "r/r", "tok", app_dir=app, exit_fn=lambda: None)
+    st, up = updater(tmp_path, app, exit_fn=lambda: None)
     up._lock.acquire()
     up._install_guarded()
     assert st.get("update_status")["state"] == "error"
-    assert (app / "bot" / "engine.py").exists() and not (app / "VERSION").exists()
+    assert not (tmp_path / "state" / "releases" / "current").exists()
+    assert up.installed()["version"] == __version__
+    lock(app, writable=True)
 
 
 def test_version_parsing():
@@ -106,28 +128,72 @@ def test_version_parsing():
 
 def test_not_configured(tmp_path):
     up = Updater(Store(str(tmp_path / "s.db")), "r/r", "")
-    assert up.check() == {"configured": False, "installed": {"sha": None}} or up.check()["configured"] is False
+    assert up.check()["configured"] is False
 
 
-def test_install_when_folders_cannot_be_deleted(tmp_path, monkeypatch):
-    """Synology: removing /app/dashboard failed and copytree then hit 'File exists'."""
-    app = app_copy(tmp_path)
-    (app / "dashboard" / "old_file.txt").write_text("stale")
-    monkeypatch.setattr(Updater, "_get", fake_get(make_tarball(REPO, "v3")))
-    real_rmtree = shutil.rmtree
-
-    def stubborn_rmtree(path, ignore_errors=False, **kw):   # deletes nothing inside the app's code folders
-        if Path(path).name in ("bot", "dashboard") and ".previous" not in str(path):
-            if ignore_errors:
-                return
-            raise OSError(16, "Device or resource busy")
-        return real_rmtree(path, ignore_errors=ignore_errors, **kw)
-
-    monkeypatch.setattr(shutil, "rmtree", stubborn_rmtree)
+def test_refuses_without_launcher(tmp_path, monkeypatch):
+    monkeypatch.setattr(Updater, "_get", fake_get(make_tarball(REPO, "v2")))
     st = Store(str(tmp_path / "s.db"))
-    exited = []
-    up = Updater(st, "r/r", "tok", app_dir=app, exit_fn=lambda: exited.append(1))
-    up.install()
-    assert (app / "bot" / "MARKER").read_text() == "v3" and exited == [1]
-    assert not (app / "dashboard" / "old_file.txt").exists()
-    assert (app / ".previous" / "dashboard" / "old_file.txt").exists()
+    up = Updater(st, "r/r", "tok", rel_dir=tmp_path / "rel", launcher=False, exit_fn=lambda: None)
+    with pytest.raises(RuntimeError, match="launch.py"):
+        up.install()
+
+
+def release(rel: Path, name: str, version: str, run_py: str):
+    d = rel / name
+    (d / "bot").mkdir(parents=True)
+    (d / "bot" / "version.py").write_text(f'__version__ = "{version}"\n')
+    (d / "run.py").write_text(run_py)
+    return d
+
+
+def test_pick_newest_code(tmp_path):
+    rel = tmp_path / "releases"
+    assert pick(rel, REPO) == REPO                                  # no update installed
+    release(rel, "0.1.0-old", "0.1.0", "")
+    (rel / "current").write_text("0.1.0-old")
+    assert pick(rel, REPO) == REPO                                  # a newer image wins over an old update
+    release(rel, "99.0.0-new", "99.0.0", "")
+    (rel / "current").write_text("99.0.0-new")
+    assert pick(rel, REPO) == rel / "99.0.0-new"
+
+
+def run_launch(tmp_path):
+    env = dict(os.environ, DB_PATH=str(tmp_path / "state" / "bot.db"), UPDATE_WATCH_SECONDS="3")
+    return subprocess.run([sys.executable, str(REPO / "launch.py")], env=env, capture_output=True, text=True, timeout=60)
+
+
+def test_launch_rolls_back_a_broken_update(tmp_path):
+    rel = tmp_path / "state" / "releases"
+    release(rel, "99.0.0-bad", "99.0.0", "import sys; sys.exit(3)\n")
+    (rel / "current").write_text("99.0.0-bad")
+    (rel / "previous").write_text("")
+    (rel / "just_updated").write_text("x")
+    r = run_launch(tmp_path)
+    assert r.returncode == 1 and (rel / "current").read_text() == "" and (rel / "rolled_back").exists()
+    assert pick(rel, REPO) == REPO                                  # next start: the image's code again
+
+
+def test_launch_runs_a_good_update(tmp_path):
+    rel = tmp_path / "state" / "releases"
+    d = release(rel, "99.0.0-good", "99.0.0", "import os, time; open('ran', 'w').write(os.environ['BOT_LAUNCHER']); time.sleep(5)\n")
+    (rel / "current").write_text("99.0.0-good")
+    (rel / "just_updated").write_text("x")
+    r = run_launch(tmp_path)
+    assert r.returncode == 0 and (d / "ran").read_text() == "1"
+    assert (rel / "current").read_text() == "99.0.0-good" and not (rel / "just_updated").exists()
+
+
+def test_launch_stop_during_watch_is_not_a_failure(tmp_path):
+    rel = tmp_path / "state" / "releases"
+    release(rel, "99.0.0-good", "99.0.0", "import time; time.sleep(30)\n")
+    (rel / "current").write_text("99.0.0-good")
+    (rel / "previous").write_text("")
+    (rel / "just_updated").write_text("x")
+    env = dict(os.environ, DB_PATH=str(tmp_path / "state" / "bot.db"), UPDATE_WATCH_SECONDS="20")
+    p = subprocess.Popen([sys.executable, str(REPO / "launch.py")], env=env)
+    import time
+    time.sleep(2)
+    p.terminate()                                                   # docker stop / restart
+    p.wait(timeout=20)
+    assert (rel / "current").read_text() == "99.0.0-good" and not (rel / "rolled_back").exists()

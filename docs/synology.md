@@ -82,6 +82,10 @@ new, press **Update installieren**. The bot downloads the new version from GitHu
 (about 30 seconds). Stop-loss orders stay active on Binance meanwhile. If the new version doesn't start, the previous one
 is restored automatically.
 
+Since 2.0.1 updates are stored in the `bot-state` volume (`/app/state/releases`), next to the database, and the
+program files inside the image are never changed (on the Synology they are not writable by the bot, which broke
+the 1.5.0 and 2.0.0 updates). A later manual rebuild with a newer version simply takes over again.
+
 The token can only read this one repository. It can't change code or touch anything else on GitHub.
 When it expires, create a new one and replace it in `.env`.
 

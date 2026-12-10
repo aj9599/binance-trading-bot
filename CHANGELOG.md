@@ -3,6 +3,11 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.0.1 – 10.12.2026
+- Behoben: Das Update per Knopfdruck scheiterte auf der Synology mit „Permission denied“, weil der Bot die Programmdateien im Container nicht überschreiben darf
+- Updates werden jetzt im Daten-Ordner des Bots gespeichert (dort, wo auch die Datenbank liegt). Die Programmdateien bleiben unberührt
+- Startet eine neue Version nicht, kommt automatisch die vorherige zurück. Ein Neustart des Containers kurz nach einem Update zählt nicht mehr als Fehlstart
+
 ## 2.0.0 – 10.12.2026
 - Neu: Spot und Futures laufen gleichzeitig als zwei getrennte Bereiche. Jeder hat eigene Coins, eigenes Kapital, eigene Einstellungen und einen eigenen Ein/Aus-Schalter
 - Ein Coin kann nur in einem Bereich sein, damit der Bot nie doppelt oder gegen sich selbst wettet (z. B. BTC und ETH im Spot, SOL und ADA in Futures)
