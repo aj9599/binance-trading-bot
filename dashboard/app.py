@@ -320,6 +320,14 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             info = {"configured": True, "error": str(e), "installed": updater.installed()}
         return info | {"status": main.get("update_status")}
 
+    @app.delete("/api/update/status", dependencies=[Depends(auth)])
+    def update_status_clear():
+        """Hide the last update message (the ✕ next to it)."""
+        if (main.get("update_status") or {}).get("state") in ("running", "restarting"):
+            raise HTTPException(409, "Update läuft gerade.")
+        main.set("update_status", None)
+        return {"ok": True}
+
     @app.post("/api/update", dependencies=[Depends(auth)])
     def update_install():
         if updater is None or not updater.configured:
