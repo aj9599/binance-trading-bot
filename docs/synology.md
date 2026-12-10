@@ -89,14 +89,10 @@ When it expires, create a new one and replace it in `.env`.
 
 1. Binance → API Management → edit the key → tick **Enable Futures**. Withdrawals stay off.
 2. Binance app → Assets → Transfer → USDT from **Spot** to **USDⓈ-M Futures**.
-3. Add to `.env`:
-   ```
-   MARKET=futures
-   LEVERAGE=3
-   SYMBOLS=ETHUSDT
-   ```
-   Also select only ETH in the dashboard coin list (BTC futures need at least 100 USDT per position).
-4. Delete the container, delete the image, Build, Start (or use the update button, then restart the container so the new `.env` is read).
+3. Dashboard → **Einstellungen** → tab **Futures**: choose coins (e.g. SOL, ADA), set "Kapital für den Bot"
+   (e.g. 50 USDT), leverage and shorts, then switch the area on. Spot runs at the same time with its own coins
+   (e.g. BTC, ETH) and capital. A coin can only be in one area. BTC futures need at least 100 USDT per position.
+4. No `.env` change and no restart needed (since 2.0).
 5. Positions in the futures wallet on the bot's coins are managed by the bot. Don't trade those coins by hand in the same account.
 
 ## Everyday use
