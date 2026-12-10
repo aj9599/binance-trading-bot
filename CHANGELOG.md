@@ -3,6 +3,11 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.0.3 – 10.12.2026
+- Neu: Nach „Update installieren“ zeigt ein Fenster jeden Schritt (Herunterladen, Prüfen, Installieren, Neustart) und lädt die Seite danach von selbst neu
+- Behoben: Eine alte Fehlermeldung konnte die Fortschrittsanzeige sofort beenden, deshalb war während des Updates nichts zu sehen
+- Gleiche Binance-Fehler werden nur noch alle 10 Minuten ins Log geschrieben statt alle 30 Sekunden. Bei „Invalid API-key, IP, or permissions“ im Futures-Bereich steht dabei ein Hinweis, was zu prüfen ist
+
 ## 2.0.2 – 10.12.2026
 - Behoben: Die Fehlermeldung des alten, gescheiterten Updates blieb im Dashboard stehen, obwohl die neueste Version läuft. Meldungen einer älteren Version verschwinden jetzt beim Start
 - Update-Meldungen lassen sich mit „Ausblenden“ wegklicken

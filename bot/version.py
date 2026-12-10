@@ -2,4 +2,4 @@
 
 MAJOR: breaking change (e.g. new .env format), MINOR: new feature, PATCH: bug fix.
 """
-__version__ = "2.0.2"
+__version__ = "2.0.3"

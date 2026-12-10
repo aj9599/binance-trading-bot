@@ -178,6 +178,13 @@
   .modal .box { background: var(--surface-1); border: 1px solid var(--border); border-radius: 20px; padding: 26px; max-width: 400px; width: 100%; }
   .modal h3 { margin: 0 0 8px; font-size: 19px; }
   .modal p { color: var(--text-secondary); font-size: 14px; line-height: 1.5; margin: 0 0 16px; }
+  .usteps { list-style: none; padding: 0; margin: 4px 0 18px; display: grid; gap: 10px; }
+  .usteps li { display: flex; align-items: center; gap: 12px; font-size: 14px; color: var(--text-muted); }
+  .usteps li i { width: 22px; height: 22px; border-radius: 50%; border: 2px solid var(--surface-3); flex: none; display: grid; place-items: center; font-style: normal; font-size: 12px; }
+  .usteps li.on { color: var(--text-primary); font-weight: 600; } .usteps li.on i { border-color: var(--series-1); border-top-color: transparent; animation: spin .8s linear infinite; }
+  .usteps li.ok { color: var(--text-secondary); } .usteps li.ok i { border-color: var(--good); background: var(--good); color: #0d0f14; }
+  .usteps li.bad { color: var(--critical); } .usteps li.bad i { border-color: var(--critical); background: var(--critical); color: #0d0f14; }
+  @keyframes spin { to { transform: rotate(360deg); } }
   .modal .logo { width: 56px; height: 56px; border-radius: 14px; margin-bottom: 14px; }
   .row { display: flex; gap: 10px; justify-content: flex-end; margin-top: 16px; }
   input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); width: 100%; }
@@ -435,6 +442,13 @@
   <h3>Update installieren?</h3>
   <p>Die neue Version wird von GitHub geladen, geprüft und installiert. Danach startet der Bot neu (ca. 30 Sekunden). Deine Stop-Loss-Orders liegen bei Binance und bleiben während des Neustarts aktiv. Startet die neue Version nicht, wird automatisch die alte wiederhergestellt.</p>
   <div class="row"><button id="updNo">Abbrechen</button><button class="primary" id="updYes">Jetzt installieren</button></div>
+</div></div>
+
+<div class="modal" id="updProg"><div class="box">
+  <h3 id="upTitle">Update wird installiert</h3>
+  <p id="upText">Bitte die Seite offen lassen. Deine Stop-Loss-Orders bleiben bei Binance aktiv.</p>
+  <ol class="usteps" id="upSteps"></ol>
+  <div class="row" style="justify-content:space-between;align-items:center"><small class="coinmsg num" id="upTime"></small><button id="upClose" style="display:none">Schliessen</button></div>
 </div></div>
 
 <div class="modal" id="setModal"><div class="box">
@@ -998,8 +1012,7 @@ let updPolling = false, updWasDown = false;
 async function loadUpdate(force) {
   let u;
   try { u = await api("/api/update" + (force ? "?force=true" : "")); }
-  catch (e) { if (updPolling && e.message !== "auth") { updWasDown = true; $("update").innerHTML = `<div class="conn wait">🔄 Bot startet neu… die Seite lädt gleich von selbst neu.</div>`; } return; }
-  if (updPolling && updWasDown) { location.reload(); return; }
+  catch (e) { return; }
   const st = u.status, inst = u.installed || {};
   const verTxt = v => v && v.version ? `<b>Version ${esc(v.version)}</b>${v.date_label ? `<code>${esc(v.date_label)}</code>` : ""}` : "unbekannt";
   let h = "";
@@ -1025,15 +1038,57 @@ async function loadUpdate(force) {
   if ($("updGo")) $("updGo").onclick = () => $("updModal").style.display = "flex";
   if ($("updCheck")) $("updCheck").onclick = () => loadUpdate(true);
   if ($("updDismiss")) $("updDismiss").onclick = async () => { await fetch("/api/update/status", { method: "DELETE", credentials: "same-origin" }); loadUpdate(); };
-  if (updPolling && st && st.state === "error") updPolling = false;
 }
 $("updNo").onclick = () => $("updModal").style.display = "none";
+// progress window: download -> check -> install -> restart -> done (reloads the page)
+const USTEPS = [["download", "Neue Version herunterladen"], ["check", "Neue Version prüfen"], ["install", "Installieren"], ["restart", "Bot neu starten"], ["done", "Fertig"]];
+let upStart = 0, upFrom = null;
+function showProgress(step, fail) {
+  const i = USTEPS.findIndex(x => x[0] === step);
+  $("upSteps").innerHTML = USTEPS.map(([k, t], j) => {
+    const c = fail && j === i ? "bad" : j < i || step === "done" ? "ok" : j === i ? "on" : "";
+    return `<li class="${c}"><i>${c === "ok" ? "✓" : c === "bad" ? "✕" : ""}</i>${t}</li>`; }).join("");
+  $("updProg").style.display = "flex";
+}
+function finishProgress(ok, text) {
+  updPolling = false;
+  $("upTitle").textContent = ok ? "Update installiert" : "Update fehlgeschlagen";
+  $("upText").textContent = text; $("upClose").style.display = "";
+}
+async function pollProgress() {
+  if (!updPolling) return;
+  const secs = Math.round(Date.now() / 1000 - upStart);
+  $("upTime").textContent = `${secs} s`;
+  let u;
+  try { u = await api("/api/update"); }
+  catch (e) {   // the bot is restarting: the dashboard is briefly unreachable
+    if (e.message !== "auth") { updWasDown = true; showProgress("restart"); $("upText").textContent = "Der Bot startet neu, das dauert meist 10 bis 40 Sekunden…"; }
+    return;
+  }
+  const st = u.status || {}, now = (u.installed || {}).version;
+  const fresh = (st.time || 0) >= upStart - 5;      // ignore messages from earlier updates
+  if (now && upFrom && now !== upFrom && (updWasDown || st.state === "done")) {
+    showProgress("done"); finishProgress(true, `Version ${now} läuft. Die Seite lädt gleich neu.`);
+    setTimeout(() => location.reload(), 2500); return;
+  }
+  if (fresh && st.state === "error") { showProgress(st.step || "download", true); finishProgress(false, st.text); loadUpdate(); return; }
+  if (updWasDown && st.state !== "restarting") {   // back up, but still the old version: rolled back
+    showProgress("restart", true); finishProgress(false, "Die neue Version ist nicht sauber gestartet. Die bisherige läuft weiter."); loadUpdate(); return;
+  }
+  if (fresh && st.step) showProgress(st.state === "restarting" ? "restart" : st.step);
+  if (secs > 240) finishProgress(false, "Das dauert ungewöhnlich lange. Lade die Seite in einer Minute neu und schau unter Bot & Log nach.");
+}
+$("upClose").onclick = () => { $("updProg").style.display = "none"; loadUpdate(); };
 $("updYes").onclick = async () => {
   $("updModal").style.display = "none";
+  upStart = Date.now() / 1000; updWasDown = false;
+  try { upFrom = ((await api("/api/update")).installed || {}).version; } catch { upFrom = state && state.version; }
+  $("upTitle").textContent = "Update wird installiert"; $("upText").textContent = "Bitte die Seite offen lassen. Deine Stop-Loss-Orders bleiben bei Binance aktiv.";
+  $("upClose").style.display = "none"; showProgress("download");
   const r = await fetch("/api/update", { method: "POST", credentials: "same-origin" });
-  if (!r.ok) { const j = await r.json().catch(() => ({})); $("update").insertAdjacentHTML("afterbegin", `<div class="conn err">✕ ${esc(j.detail || "Update konnte nicht gestartet werden.")}</div>`); return; }
-  updPolling = true; updWasDown = false; loadUpdate();
-  const t = setInterval(() => { if (!updPolling) clearInterval(t); else loadUpdate(); }, 2000);
+  if (!r.ok) { const j = await r.json().catch(() => ({})); showProgress("download", true); finishProgress(false, j.detail || "Update konnte nicht gestartet werden."); return; }
+  updPolling = true;
+  const t = setInterval(() => { if (!updPolling) clearInterval(t); else pollProgress(); }, 1500);
 };
 loadUpdate(); setInterval(() => { if (!updPolling) loadUpdate(); }, 60000);
 

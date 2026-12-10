@@ -121,13 +121,15 @@ class Updater:
         return out
 
     # --- install --------------------------------------------------------------
-    def status(self, text, state="running"):
-        self.store.set("update_status", {"state": state, "text": text, "time": time.time(),
+    def status(self, text, state="running", step=None):
+        """step (download, check, install, restart) drives the progress window in the dashboard."""
+        self.store.set("update_status", {"state": state, "text": text, "time": time.time(), "step": step,
                                          "from": code_version(self.app)})
 
     def install_async(self):
         if not self._lock.acquire(blocking=False):
             raise RuntimeError("Update läuft bereits.")
+        self.status("Update gestartet…", step="download")
         threading.Thread(target=self._install_guarded, daemon=True).start()
 
     def _install_guarded(self):
@@ -149,7 +151,7 @@ class Updater:
         sha, version = info["latest"]["sha"], info["latest"]["version"]
         self.rel.mkdir(parents=True, exist_ok=True)
         target = self.rel / f"{version}-{sha[:7]}"
-        self.status("Lade neue Version von GitHub…")
+        self.status("Lade neue Version von GitHub…", step="download")
         blob = self._get(f"/repos/{self.repo}/tarball/{sha}", allow_redirects=True).content
         with tempfile.TemporaryDirectory(dir=self.rel, prefix=".download-") as tmp:
             with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
@@ -159,12 +161,12 @@ class Updater:
             if missing:
                 raise RuntimeError(f"Download unvollständig ({', '.join(missing)} fehlt).")
 
-            self.status("Prüfe die neue Version…")
+            self.status("Prüfe die neue Version…", step="check")
             env = dict(os.environ)
             new_reqs = (src / "requirements.txt").read_text() if (src / "requirements.txt").exists() else ""
             old_reqs = (self.app / "requirements.txt").read_text() if (self.app / "requirements.txt").exists() else ""
             if new_reqs != old_reqs:
-                self.status("Installiere neue Python-Pakete…")
+                self.status("Installiere neue Python-Pakete…", step="check")
                 subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                                 "--target", str(src / ".deps"), "-r", str(src / "requirements.txt")],
                                check=True, timeout=900)
@@ -174,7 +176,7 @@ class Updater:
             if test.returncode != 0:
                 raise RuntimeError("neue Version startet nicht: " + (test.stderr.strip().splitlines() or ["?"])[-1])
 
-            self.status("Installiere…")
+            self.status("Installiere…", step="install")
             (src / "VERSION").write_text(json.dumps({"sha": sha, "installed_at": time.time()}))
             shutil.rmtree(target, ignore_errors=True)
             if target.exists():
@@ -186,7 +188,7 @@ class Updater:
         (self.rel / "just_updated").write_text(sha)
         self._prune({target.name, running})
         self.store.log(f"Update auf Version {version} installiert. Neustart…")
-        self.status(f"Version {version} installiert. Der Bot startet neu…", "restarting")
+        self.status(f"Version {version} installiert. Der Bot startet neu…", "restarting", step="restart")
         if self.trading_lock is not None:
             self.trading_lock.acquire(timeout=120)   # never restart in the middle of an order
         time.sleep(2)
