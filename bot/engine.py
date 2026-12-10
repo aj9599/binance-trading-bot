@@ -28,6 +28,7 @@ class Engine:
         self.cfg, self.st, self.ex = cfg, store, ex
         settings.apply(cfg, store)
         self._synced = False
+        self._last_err, self._last_err_at = None, 0.0
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
@@ -519,8 +520,13 @@ class Engine:
                 with self.busy:
                     self.step()
             except BinanceError as e:
-                self.st.log(f"Binance-Fehler: {e}", "error")
-                self._conn_error(str(e))
+                msg = str(e)
+                if msg != self._last_err or time.time() - self._last_err_at > 600:   # no log spam every 30 s
+                    self.st.log(f"Binance-Fehler: {e}" + (
+                        " Prüfe beim API-Key bei Binance „Enable Futures“ und die IP-Freigabe."
+                        if "-2015" in msg and self.cfg.futures else ""), "error")
+                    self._last_err, self._last_err_at = msg, time.time()
+                self._conn_error(msg)
                 if "-1021" in str(e):
                     self._synced = False
             except Exception as e:
