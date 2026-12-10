@@ -1,6 +1,7 @@
 # Binance trading bot
 
-An automated **spot** trading bot for Binance (no leverage, long only) with risk controls and a live dashboard.
+An automated trading bot for Binance with risk controls and a live dashboard. It trades **spot** (long only, no leverage) by default,
+or **USDⓈ-M futures** (long and short, leverage 1–5x) with `MARKET=futures`.
 It starts on **Binance Demo Mode** with fake money. Real money is locked until you explicitly unlock it.
 
 ![Dashboard](docs/dashboard.png)
@@ -47,6 +48,25 @@ BTC + ETH is the best trade-off; BTC only did best in the last few years.
 
 Re-run it: `python -m backtest.run` (results in `backtest/results/stats.json`).
 
+### Futures: long + short (ETH only, 17 USDT start, 3x, Jan 2020 – Nov 2026)
+
+Shorts are the mirror rule: price below EMA200 and EMA20 crosses below EMA50. Futures fee 0.05% per side, funding
++0.01%/8h (longs pay shorts), slippage, the 20 USDT minimum order. Spot price history is used as a stand-in for futures prices.
+
+| Setup | Return | Worst drawdown | 2022–23 | 2024–Nov 2026 | Last 12 months |
+|---|---|---|---|---|---|
+| Spot, long only, 2.5% risk | +216% | −26% | −16% | **+29%** | **+3%** |
+| Futures L+S 3x, 6% risk | **+452%** | **−69%** | −22% | −24% | −3% |
+| Futures L+S 3x, 8% risk | +593% | −80% | −24% | +8% | −43% |
+| ETH buy & hold | +1179% | – | −39% | −27% | −57% |
+
+Read this honestly: all of the futures advantage comes from 2020–21. Since 2024 long+short with 6% risk **lost money** while
+spot long-only made a little. 6% risk per trade is needed only because a 17 USDT account cannot reach the 20 USDT futures minimum
+otherwise; it makes the swings much bigger. With 6% risk the default limits (−3% daily pause, −15% drawdown stop) trigger after one
+or three losing trades. Leverage itself does not change the result here: position size comes from the risk setting.
+
+Re-run it: `python -m backtest.run --symbols ETHUSDT --futures --leverage 3 --equity 17 --risk 0.06 --max-position 1.5 --max-open 1`.
+
 ## Setup
 
 **Synology NAS:** follow [docs/synology.md](docs/synology.md) (Container Manager, no command line needed on the NAS).
@@ -79,6 +99,14 @@ python run.py
 
 Open http://127.0.0.1:8080. To keep it running on a Pi, use `deploy/trading-bot.service` (instructions inside).
 To view the dashboard from another device on your network, set `DASHBOARD_HOST=0.0.0.0` **and** a long random `DASHBOARD_TOKEN`.
+
+### Futures mode
+
+1. API key: tick **Enable Futures** (keep withdrawals disabled). Best: a sub-account used only by the bot, because the bot
+   closes whole positions of its coins and takes over positions it finds on them.
+2. In the Binance app, transfer USDT from Spot to the **USDⓈ-M futures** wallet.
+3. `.env`: `MARKET=futures`, `LEVERAGE=3`, `SYMBOLS=ETHUSDT`. The bot sets isolated margin, one-way mode and the leverage itself.
+4. Stops are STOP_MARKET orders on Binance that close the whole position. Minimum position value: 20 USDT for ETH, 100 USDT for BTC.
 
 ### 4. Going live (later, only after weeks of demo)
 

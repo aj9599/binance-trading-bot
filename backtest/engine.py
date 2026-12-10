@@ -4,6 +4,8 @@ Rules that keep it honest:
 - signals use the closed candle; orders fill at the NEXT candle's open
 - stop-losses fill at the stop price, or at the open if price gapped through it
 - fees (default 0.1% per side) and slippage are charged on every fill
+- futures mode (allow_short): shorts mirror longs; funding is charged per 4h bar
+  (positive rate = longs pay shorts); margin = position value / leverage
 """
 from dataclasses import dataclass, field
 
@@ -19,6 +21,10 @@ class BTConfig:
     start_equity: float = 10_000.0
     fee: float = 0.001
     slippage: float = 0.0005
+    allow_short: bool = False
+    leverage: float = 1.0
+    funding_per_bar: float = 0.0      # e.g. 0.0001 per 8h = 0.00005 per 4h bar
+    min_notional: float = 10.0
     strategy: StrategyParams = field(default_factory=StrategyParams)
     risk: RiskParams = field(default_factory=RiskParams)
 
@@ -30,22 +36,50 @@ class Backtest:
         self.cash = cfg.start_equity
         self.pos: dict[str, dict] = {}
         self.trades: list[dict] = []
+        self.skipped = 0   # entries skipped because the order would be below the exchange minimum
 
     def equity(self) -> float:
-        return self.cash + sum(p["qty"] * p["last"] for p in self.pos.values())
+        return self.cash + sum(self._value(p) for p in self.pos.values())
+
+    @staticmethod
+    def _value(p) -> float:
+        """What closing at the last price would add to cash (before exit fees)."""
+        if p["side"] == "long":
+            return p["qty"] * p["last"] if not p["futures"] else p["margin"] + p["qty"] * (p["last"] - p["entry"])
+        return p["margin"] + p["qty"] * (p["entry"] - p["last"])
 
     def _close(self, s: str, price: float, t, reason: str):
         p = self.pos.pop(s)
-        proceeds = p["qty"] * price * (1 - self.cfg.fee)
-        self.cash += proceeds
-        self.trades.append(dict(symbol=s, entry_time=p["time"], exit_time=t, entry=p["entry"],
-                                exit=price, qty=p["qty"], pnl=proceeds - p["cost"],
-                                ret=proceeds / p["cost"] - 1, reason=reason))
+        p["last"] = price
+        fee = p["qty"] * price * self.cfg.fee
+        back = self._value(p) - fee
+        self.cash += back
+        pnl = back - p["cost"]
+        self.trades.append(dict(symbol=s, side=p["side"], entry_time=p["time"], exit_time=t, entry=p["entry"],
+                                exit=price, qty=p["qty"], pnl=pnl, ret=pnl / (p["qty"] * p["entry"]), reason=reason))
+
+    def _open(self, s, side, bar, atr_prev, t, day_start):
+        cfg = self.cfg
+        futures = cfg.allow_short or cfg.leverage > 1
+        price = bar["open"] * (1 + cfg.slippage if side == "long" else 1 - cfg.slippage)
+        stop = initial_stop(price, atr_prev, cfg.strategy, side)
+        eq = self.equity()
+        qty = position_size(eq, price, stop, self.cash, cfg.risk, side, cfg.leverage if futures else 1)
+        if len(self.pos) >= cfg.risk.max_open_positions or daily_loss_hit(day_start, eq, cfg.risk):
+            return
+        if qty * price < cfg.min_notional:
+            self.skipped += 1
+            return
+        fee = qty * price * cfg.fee
+        margin = qty * price / cfg.leverage if futures else qty * price
+        self.cash -= margin + fee
+        self.pos[s] = dict(side=side, futures=futures, qty=qty, entry=price, stop=stop, ext=price, time=t,
+                           cost=margin + fee, margin=margin, last=price)
 
     def run(self):
         cfg = self.cfg
         times = sorted(set().union(*[f.index for f in self.frames.values()]))
-        pending: dict[str, str] = {}
+        pending: dict[str, list] = {}
         curve = []
         day, day_start = None, cfg.start_equity
         for t in times:
@@ -58,35 +92,38 @@ class Backtest:
                 if s in self.pos:
                     self.pos[s]["last"] = bar["open"]
                 # 1) fill decisions from the previous candle at this open
-                order = pending.pop(s, None)
-                if order == "buy" and s not in self.pos:
-                    a = f["atr"].iloc[f.index.get_loc(t) - 1]
-                    price = bar["open"] * (1 + cfg.slippage)
-                    stop = initial_stop(price, a, cfg.strategy)
-                    eq = self.equity()
-                    qty = position_size(eq, price, stop, self.cash, cfg.risk)
-                    if (qty * price >= 10 and len(self.pos) < cfg.risk.max_open_positions
-                            and not daily_loss_hit(day_start, eq, cfg.risk)):
-                        cost = qty * price * (1 + cfg.fee)
-                        self.cash -= cost
-                        self.pos[s] = dict(qty=qty, entry=price, stop=stop, high=price,
-                                           time=t, cost=cost, last=price)
-                elif order == "sell" and s in self.pos:
-                    self._close(s, bar["open"] * (1 - cfg.slippage), t, "signal")
+                for order in pending.pop(s, []):
+                    if order == "exit" and s in self.pos:
+                        slip = 1 - cfg.slippage if self.pos[s]["side"] == "long" else 1 + cfg.slippage
+                        self._close(s, bar["open"] * slip, t, "signal")
+                    elif order in ("long", "short") and s not in self.pos:
+                        self._open(s, order, bar, f["atr"].iloc[f.index.get_loc(t) - 1], t, day_start)
                 # 2) stop-loss inside this candle
-                if s in self.pos and bar["low"] <= self.pos[s]["stop"]:
-                    fill = min(self.pos[s]["stop"], bar["open"]) * (1 - cfg.slippage)
-                    self._close(s, fill, t, "stop")
+                if s in self.pos:
+                    p = self.pos[s]
+                    if p["side"] == "long" and bar["low"] <= p["stop"]:
+                        self._close(s, min(p["stop"], bar["open"]) * (1 - cfg.slippage), t, "stop")
+                    elif p["side"] == "short" and bar["high"] >= p["stop"]:
+                        self._close(s, max(p["stop"], bar["open"]) * (1 + cfg.slippage), t, "stop")
                 # 3) decide on the candle close
+                want = None
+                if not np.isnan(bar["ema_trend"]):
+                    want = "long" if bar["entry_signal"] else "short" if cfg.allow_short and bar["short_signal"] else None
                 if s in self.pos:
                     p = self.pos[s]
                     p["last"] = bar["close"]
-                    p["high"] = max(p["high"], bar["close"])
-                    p["stop"] = trailed_stop(p["stop"], p["high"], bar["atr"], cfg.strategy)
-                    if bar["cross_down"]:
-                        pending[s] = "sell"
-                elif bar["entry_signal"] and not np.isnan(bar["ema_trend"]):
-                    pending[s] = "buy"
+                    if p["futures"]:   # funding: positive rate means longs pay shorts
+                        f_amt = p["qty"] * bar["close"] * cfg.funding_per_bar
+                        p["margin"] += -f_amt if p["side"] == "long" else f_amt
+                    if p["side"] == "long":
+                        p["ext"] = max(p["ext"], bar["close"])
+                    else:
+                        p["ext"] = min(p["ext"], bar["close"])
+                    p["stop"] = trailed_stop(p["stop"], p["ext"], bar["atr"], cfg.strategy, p["side"])
+                    if bar["cross_down"] if p["side"] == "long" else bar["cross_up"]:
+                        pending[s] = ["exit"] + ([want] if want and want != p["side"] else [])
+                elif want:
+                    pending[s] = [want]
             curve.append((t, self.equity()))
         for s in list(self.pos):
             f = self.frames[s]

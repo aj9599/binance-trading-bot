@@ -14,6 +14,12 @@ BASE_URLS = {
     "testnet": "https://testnet.binance.vision",
     "live": "https://api.binance.com",
 }
+FUTURES_URLS = {   # USDⓈ-M futures
+    "demo": "https://demo-fapi.binance.com",  # futures demo/testnet (fake money)
+    "testnet": "https://demo-fapi.binance.com",
+    "live": "https://fapi.binance.com",
+}
+MAX_LEVERAGE = 5
 
 
 def _f(name, default):
@@ -23,6 +29,10 @@ def _f(name, default):
 @dataclass
 class Settings:
     mode: str = os.getenv("BINANCE_MODE", "demo").lower()
+    # spot = buy/sell coins, long only. futures = USDⓈ-M perpetuals, long and short.
+    market: str = os.getenv("MARKET", "spot").lower()
+    leverage: int = int(os.getenv("LEVERAGE", "1"))
+    allow_short: bool = os.getenv("ALLOW_SHORT", "true").lower() in ("1", "true", "yes", "ja")
     api_key: str = os.getenv("BINANCE_API_KEY", "")
     api_secret: str = os.getenv("BINANCE_API_SECRET", "")
     live_confirmed: bool = os.getenv("LIVE_TRADING_CONFIRMED", "") == "I_ACCEPT_THE_RISK"
@@ -49,12 +59,24 @@ class Settings:
     ))
 
     @property
+    def futures(self) -> bool:
+        return self.market == "futures"
+
+    @property
+    def shorts(self) -> bool:
+        return self.futures and self.allow_short
+
+    @property
     def base_url(self) -> str:
-        return BASE_URLS[self.mode]
+        return (FUTURES_URLS if self.futures else BASE_URLS)[self.mode]
 
     def validate(self):
         if self.mode not in BASE_URLS:
             raise SystemExit(f"BINANCE_MODE must be one of {list(BASE_URLS)}")
+        if self.market not in ("spot", "futures"):
+            raise SystemExit("MARKET must be spot or futures")
+        if not 1 <= self.leverage <= MAX_LEVERAGE:
+            raise SystemExit(f"LEVERAGE must be between 1 and {MAX_LEVERAGE}")
         if not self.api_key or not self.api_secret:
             raise SystemExit("Set BINANCE_API_KEY and BINANCE_API_SECRET (see README).")
         if self.mode == "live" and not self.live_confirmed:

@@ -10,6 +10,7 @@ import uvicorn
 from bot.config import Settings
 from bot.engine import Engine
 from bot.exchange import Binance
+from bot.futures import BinanceFutures
 from bot.store import Store
 from bot.updater import Updater
 from bot.version import __version__
@@ -32,7 +33,7 @@ def main():
     ex, engine = None, None
     if not a.dashboard_only:
         cfg.validate()
-        ex = Binance(cfg.base_url, cfg.api_key, cfg.api_secret)
+        ex = (BinanceFutures if cfg.futures else Binance)(cfg.base_url, cfg.api_key, cfg.api_secret)
         engine = Engine(cfg, store, ex)
         threading.Thread(target=engine.run_forever, daemon=True).start()
     updater = Updater(store, cfg.github_repo, cfg.github_token, cfg.github_branch,

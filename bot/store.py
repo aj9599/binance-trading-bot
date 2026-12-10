@@ -9,7 +9,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS state (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS positions (
   symbol TEXT PRIMARY KEY, qty REAL, entry REAL, stop REAL, high REAL,
-  cost REAL, opened_at REAL, stop_order_id INTEGER);
+  cost REAL, opened_at REAL, stop_order_id INTEGER, side TEXT DEFAULT 'long');
 CREATE TABLE IF NOT EXISTS trades (
   id INTEGER PRIMARY KEY AUTOINCREMENT, symbol TEXT, side TEXT, qty REAL, price REAL,
   quote REAL, pnl REAL, reason TEXT, ts REAL);
@@ -26,6 +26,10 @@ class Store:
         self.lock = threading.Lock()
         with self.lock:
             self.db.executescript(SCHEMA)
+            cols = {r[1] for r in self.db.execute("PRAGMA table_info(positions)")}
+            if "side" not in cols:   # databases from before 1.4.0 only had long positions
+                self.db.execute("ALTER TABLE positions ADD COLUMN side TEXT DEFAULT 'long'")
+                self.db.commit()
 
     def _x(self, sql, args=()):
         with self.lock:
@@ -54,7 +58,9 @@ class Store:
         return {r["symbol"]: r for r in self.q("SELECT * FROM positions")}
 
     def save_position(self, p: dict):
-        self._x("INSERT OR REPLACE INTO positions VALUES (:symbol,:qty,:entry,:stop,:high,:cost,:opened_at,:stop_order_id)", p)
+        p = {"side": "long"} | dict(p)
+        self._x("INSERT OR REPLACE INTO positions (symbol, qty, entry, stop, high, cost, opened_at, stop_order_id, side) "
+                "VALUES (:symbol,:qty,:entry,:stop,:high,:cost,:opened_at,:stop_order_id,:side)", p)
 
     def drop_position(self, symbol):
         self._x("DELETE FROM positions WHERE symbol=?", (symbol,))
