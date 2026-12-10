@@ -9,6 +9,7 @@ from pydantic import BaseModel
 
 from bot.config import Settings
 from bot.store import Store
+from bot.version import __version__
 
 HERE = Path(__file__).parent
 PAGE = (HERE / "index.html").read_text()
@@ -80,7 +81,7 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
         day_start = store.get("day_start_equity", eq) or eq
         hb = store.get("heartbeat")
         return {
-            "mode": cfg.mode, "symbols": store.get("symbols") or cfg.symbols, "interval": cfg.interval,
+            "version": __version__, "mode": cfg.mode, "symbols": store.get("symbols") or cfg.symbols, "interval": cfg.interval,
             "enabled": bool(store.get("enabled")), "paused_reason": store.get("paused_reason"),
             "heartbeat_age": time.time() - hb if hb else None,
             "equity": eq, "start_equity": start, "total_pnl": eq - start,

@@ -12,6 +12,7 @@ from bot.engine import Engine
 from bot.exchange import Binance
 from bot.store import Store
 from bot.updater import Updater
+from bot.version import __version__
 from dashboard.app import create_app
 
 
@@ -27,7 +28,7 @@ def main():
         store.set("update_status", {"state": "error", "text": "Update rückgängig gemacht: die neue Version startete nicht."})
         rolled.unlink()
     elif (store.get("update_status") or {}).get("state") == "restarting":
-        store.set("update_status", {"state": "done", "text": "Update erfolgreich installiert."})
+        store.set("update_status", {"state": "done", "text": f"Version {__version__} erfolgreich installiert."})
     ex, engine = None, None
     if not a.dashboard_only:
         cfg.validate()

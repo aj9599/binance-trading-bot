@@ -276,7 +276,8 @@ class Engine:
                 self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
                 self.st.log(f"Binance noch nicht erreichbar ({type(e).__name__}), neuer Versuch in 60 s.", "warn")
                 time.sleep(60)
-        self.st.log(f"Bot gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.symbols())} auf {self.cfg.interval}-Kerzen.")
+        from .version import __version__
+        self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} mit {', '.join(self.symbols())} auf {self.cfg.interval}-Kerzen.")
         while True:
             try:
                 with self.busy:

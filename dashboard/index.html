@@ -146,11 +146,14 @@
   .infobox { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; margin-top: 10px; background: var(--surface-2); color: var(--text-secondary); }
   .coinmsg { font-size: 13px; color: var(--text-secondary); align-self: center; }
   button:disabled { opacity: .45; cursor: default; }
+  .vtag { font-size: 11px; font-weight: 600; color: var(--text-muted); background: var(--surface-2); border-radius: 6px; padding: 2px 6px; }
   .pill.upd { background: rgba(61,220,132,.14); color: var(--good); border-color: rgba(61,220,132,.4); text-decoration: none; }
   .ver { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; font-size: 14px; margin-bottom: 12px; }
   .ver dt { color: var(--text-secondary); } .ver dd { margin: 0; } .ver code { font-size: 12px; color: var(--text-muted); margin-left: 6px; }
   .changes { list-style: none; padding: 0; margin: 0 0 14px; font-size: 14px; }
   .changes li { padding: 7px 0; border-bottom: 1px solid var(--hair); } .changes li:last-child { border-bottom: 0; }
+  .relhead { font-size: 13px; font-weight: 600; margin: 4px 0 2px; } .relhead small { color: var(--text-muted); font-weight: 400; margin-left: 6px; }
+  .changes li::before { content: "• "; color: var(--text-muted); }
   .changes small { color: var(--text-muted); margin-right: 8px; }
   .events .check { color: var(--text-secondary); }
   .events { max-height: 300px; overflow: auto; font-size: 13px; }
@@ -184,7 +187,7 @@
 </head>
 <body>
 <header>
-  <div class="brand"><img src="/favicon.svg" alt=""><span class="t">Trading Bot</span></div>
+  <div class="brand"><img src="/favicon.svg" alt=""><span class="t">Trading Bot</span><span class="vtag" id="vtag"></span></div>
   <span id="mode" class="pill">…</span>
   <span class="pill"><span id="dot" class="dot"></span><span id="statusText">verbinde…</span></span>
   <a href="#updateCard" id="updBadge" class="pill upd" style="display:none">⬆ Update</a>
@@ -296,6 +299,7 @@ async function refresh() {
   try {
     const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity"), api("/api/trades"), api("/api/events")]);
     state = s; eqRows = eq;
+    $("vtag").textContent = s.version ? "v" + s.version : "";
     const q = s.quote_asset || "USDT";
     const narrow = innerWidth < 600;
     $("mode").textContent = s.mode === "live" ? (narrow ? "LIVE" : "LIVE · echtes Geld") : s.mode.toUpperCase() + (narrow ? "" : " · Spielgeld");
@@ -459,7 +463,7 @@ async function loadUpdate(force) {
   catch (e) { if (updPolling && e.message !== "auth") { updWasDown = true; $("update").innerHTML = `<div class="conn wait">🔄 Bot startet neu… die Seite lädt gleich von selbst neu.</div>`; } return; }
   if (updPolling && updWasDown) { location.reload(); return; }
   const st = u.status, inst = u.installed || {};
-  const verTxt = v => v && v.sha ? `${esc(v.message || "")}<code>${v.sha.slice(0, 7)} · ${v.date ? new Date(v.date).toLocaleDateString(LOC) : ""}</code>` : "unbekannt (vor dem ersten Update installiert)";
+  const verTxt = v => v && v.version ? `<b>Version ${esc(v.version)}</b>${v.date_label ? `<code>${esc(v.date_label)}</code>` : ""}` : "unbekannt";
   let h = "";
   if (st && st.state === "running") h += `<div class="conn wait">⏳ ${esc(st.text)}</div>`;
   else if (st && st.state === "restarting") h += `<div class="conn wait">🔄 ${esc(st.text)}</div>`;
@@ -473,7 +477,7 @@ async function loadUpdate(force) {
   } else {
     h += `<dl class="ver"><dt>Installiert</dt><dd>${verTxt(inst)}</dd><dt>Neueste</dt><dd>${verTxt(u.latest)}</dd></dl>`;
     if (u.update_available) {
-      h += `<div style="font-size:13px;color:var(--text-secondary);margin-bottom:6px">Was ist neu:</div><ul class="changes">${(u.changes || []).map(c => `<li><small>${new Date(c.date).toLocaleDateString(LOC)}</small>${esc(c.message)}</li>`).join("") || "<li>Details auf GitHub</li>"}</ul>`;
+      h += (u.changes || []).map(c => `<div class="relhead">Neu in Version ${esc(c.version)} <small>${esc(c.date)}</small></div><ul class="changes">${c.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>`).join("") || `<ul class="changes"><li>Details im Änderungsprotokoll (CHANGELOG.md)</li></ul>`;
       h += `<div class=row style="justify-content:flex-start"><button class="primary" id="updGo" ${st && ["running", "restarting"].includes(st.state) ? "disabled" : ""}>Update installieren</button><button id="updCheck">Erneut prüfen</button></div>`;
     } else h += `<div class="conn ok">✓ Du hast die neueste Version.</div><button id="updCheck">Jetzt prüfen</button>`;
     $("updBadge").style.display = u.update_available ? "" : "none";

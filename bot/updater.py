@@ -12,8 +12,10 @@ How it works (no Docker socket needed):
 The container's own filesystem survives a restart, so the update stays. If the
 image is rebuilt later, the dashboard simply offers the update again.
 """
+import base64
 import io
 import json
+import re
 import os
 import shutil
 import subprocess
@@ -27,7 +29,31 @@ from pathlib import Path
 import requests
 
 APP = Path(__file__).resolve().parent.parent
-MANAGED = ["bot", "dashboard", "run.py", "requirements.txt", "start.sh"]
+MANAGED = ["bot", "dashboard", "run.py", "requirements.txt", "start.sh", "CHANGELOG.md"]
+
+
+def parse_version(v):
+    """'1.2.10' -> (1, 2, 10); anything unparsable sorts lowest."""
+    m = re.match(r"^\s*v?(\d+)\.(\d+)\.(\d+)", v or "")
+    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
+
+
+def version_from_source(text):
+    m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text or "")
+    return m.group(1) if m else None
+
+
+def changelog_entries(text):
+    """[{'version': '1.3.0', 'date': '10.12.2026', 'items': [...]}, ...] from CHANGELOG.md."""
+    out, cur = [], None
+    for line in (text or "").splitlines():
+        m = re.match(r"^##\s+v?(\d+\.\d+\.\d+)\s*(?:[–-]\s*(.+))?$", line.strip())
+        if m:
+            cur = {"version": m.group(1), "date": (m.group(2) or "").strip(), "items": []}
+            out.append(cur)
+        elif cur and line.strip().startswith(("- ", "* ")):
+            cur["items"].append(line.strip()[2:].strip())
+    return out
 API = "https://api.github.com"
 
 
@@ -47,13 +73,20 @@ class Updater:
         return bool(self.token and self.repo)
 
     def installed(self) -> dict:
+        info = {}
         f = self.app / "VERSION"
         if f.exists():
             try:
-                return json.loads(f.read_text())
+                info = json.loads(f.read_text())
             except ValueError:
                 pass
-        return {"sha": None}
+        vf = self.app / "bot" / "version.py"
+        info["version"] = version_from_source(vf.read_text()) if vf.exists() else None
+        return info
+
+    def _file(self, path, ref):
+        r = self._get(f"/repos/{self.repo}/contents/{path}", params={"ref": ref})
+        return base64.b64decode(r.json()["content"]).decode()
 
     def _get(self, path, **kw):
         r = requests.get(API + path, headers={"Authorization": f"Bearer {self.token}",
@@ -72,22 +105,23 @@ class Updater:
         if self._cache and not force and time.time() - self._cache[0] < 600:
             return self._cache[1]
         head = self._get(f"/repos/{self.repo}/commits/{self.branch}").json()
-        latest = {"sha": head["sha"], "date": head["commit"]["committer"]["date"],
-                  "message": head["commit"]["message"].splitlines()[0]}
+        sha = head["sha"]
+        try:
+            remote_version = version_from_source(self._file("bot/version.py", sha))
+        except RuntimeError:
+            remote_version = None   # older release without a version file
+        try:
+            log = changelog_entries(self._file("CHANGELOG.md", sha))
+        except Exception:
+            log = []
         cur = self.installed()
-        changes = []
-        if cur.get("sha") and cur["sha"] != latest["sha"]:
-            try:
-                cmp = self._get(f"/repos/{self.repo}/compare/{cur['sha']}...{latest['sha']}").json()
-                changes = [{"sha": c["sha"][:7], "message": c["commit"]["message"].splitlines()[0],
-                            "date": c["commit"]["committer"]["date"]} for c in cmp.get("commits", [])][::-1]
-            except Exception:
-                changes = []
-        elif not cur.get("sha"):
-            changes = [{"sha": latest["sha"][:7], "message": latest["message"], "date": latest["date"]}]
-        out = {"configured": True, "installed": cur, "latest": latest,
-               "update_available": cur.get("sha") != latest["sha"], "changes": changes[:20],
-               "checked": time.time()}
+        newer = parse_version(remote_version) > parse_version(cur.get("version"))
+        latest = {"sha": sha, "version": remote_version, "date": head["commit"]["committer"]["date"]}
+        changes = [e for e in log if parse_version(e["version"]) > parse_version(cur.get("version"))]
+        current_entry = next((e for e in log if e["version"] == cur.get("version")), None)
+        out = {"configured": True, "installed": cur | ({"date_label": current_entry["date"]} if current_entry else {}),
+               "latest": latest | ({"date_label": log[0]["date"]} if log and log[0]["version"] == remote_version else {}),
+               "update_available": newer, "changes": changes[:10], "checked": time.time()}
         self._cache = (time.time(), out)
         return out
 
@@ -111,7 +145,9 @@ class Updater:
 
     def install(self):
         info = self.check(force=True)
-        sha = info["latest"]["sha"]
+        if not info.get("update_available"):
+            raise RuntimeError("keine neuere Version vorhanden")
+        sha, version = info["latest"]["sha"], info["latest"]["version"]
         self.status("Lade neue Version von GitHub…")
         blob = self._get(f"/repos/{self.repo}/tarball/{sha}", allow_redirects=True).content
         with tempfile.TemporaryDirectory(dir=self.app) as tmp:
@@ -154,12 +190,10 @@ class Updater:
                     shutil.copytree(s, d)
                 else:
                     shutil.copy2(s, d)
-        (self.app / "VERSION").write_text(json.dumps(
-            {"sha": sha, "date": info["latest"]["date"], "message": info["latest"]["message"],
-             "installed_at": time.time()}))
+        (self.app / "VERSION").write_text(json.dumps({"sha": sha, "installed_at": time.time()}))
         (self.app / ".just_updated").write_text(sha)
-        self.store.log(f"Update installiert ({sha[:7]}: {info['latest']['message']}). Neustart…")
-        self.status("Update installiert. Der Bot startet neu…", "restarting")
+        self.store.log(f"Update auf Version {version} installiert. Neustart…")
+        self.status(f"Version {version} installiert. Der Bot startet neu…", "restarting")
         if self.trading_lock is not None:
             self.trading_lock.acquire(timeout=120)   # never restart in the middle of an order
         time.sleep(2)
