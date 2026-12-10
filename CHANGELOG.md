@@ -3,6 +3,10 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.0.2 – 10.12.2026
+- Behoben: Die Fehlermeldung des alten, gescheiterten Updates blieb im Dashboard stehen, obwohl die neueste Version läuft. Meldungen einer älteren Version verschwinden jetzt beim Start
+- Update-Meldungen lassen sich mit „Ausblenden“ wegklicken
+
 ## 2.0.1 – 10.12.2026
 - Behoben: Das Update per Knopfdruck scheiterte auf der Synology mit „Permission denied“, weil der Bot die Programmdateien im Container nicht überschreiben darf
 - Updates werden jetzt im Daten-Ordner des Bots gespeichert (dort, wo auch die Datenbank liegt). Die Programmdateien bleiben unberührt

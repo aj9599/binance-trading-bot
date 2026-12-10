@@ -197,3 +197,28 @@ def test_launch_stop_during_watch_is_not_a_failure(tmp_path):
     p.terminate()                                                   # docker stop / restart
     p.wait(timeout=20)
     assert (rel / "current").read_text() == "99.0.0-good" and not (rel / "rolled_back").exists()
+
+
+def test_stale_update_error_is_cleared_on_start(tmp_path):
+    from run import update_status_on_start
+    st = Store(str(tmp_path / "s.db"))
+    st.set("update_status", {"state": "error", "text": "Permission denied …"})          # from 1.5.1
+    update_status_on_start(st, tmp_path / "rolled_back")
+    assert st.get("update_status") is None
+    st.set("update_status", {"state": "error", "text": "x", "from": __version__})       # this version's own error
+    update_status_on_start(st, tmp_path / "rolled_back")
+    assert st.get("update_status")["text"] == "x"
+    (tmp_path / "rolled_back").write_text("9.9.9")
+    update_status_on_start(st, tmp_path / "rolled_back")
+    assert st.get("update_status")["state"] == "error" and not (tmp_path / "rolled_back").exists()
+
+
+def test_update_message_can_be_dismissed(tmp_path):
+    from fastapi.testclient import TestClient
+    from bot.config import Settings
+    from dashboard.app import create_app
+    cfg = Settings(mode="demo", api_key="x", api_secret="y", db_path=str(tmp_path / "d.db"), dashboard_token="")
+    st = Store(cfg.db_path)
+    st.set("update_status", {"state": "error", "text": "alt"})
+    c = TestClient(create_app(cfg, st))
+    assert c.delete("/api/update/status").status_code == 200 and st.get("update_status") is None

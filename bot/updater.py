@@ -122,7 +122,8 @@ class Updater:
 
     # --- install --------------------------------------------------------------
     def status(self, text, state="running"):
-        self.store.set("update_status", {"state": state, "text": text, "time": time.time()})
+        self.store.set("update_status", {"state": state, "text": text, "time": time.time(),
+                                         "from": code_version(self.app)})
 
     def install_async(self):
         if not self._lock.acquire(blocking=False):

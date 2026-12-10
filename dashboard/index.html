@@ -1005,8 +1005,8 @@ async function loadUpdate(force) {
   let h = "";
   if (st && st.state === "running") h += `<div class="conn wait">⏳ ${esc(st.text)}</div>`;
   else if (st && st.state === "restarting") h += `<div class="conn wait">🔄 ${esc(st.text)}</div>`;
-  else if (st && st.state === "error" && Date.now() / 1000 - (st.time || 0) < 86400) h += `<div class="conn err">✕ ${esc(st.text)}</div>`;
-  else if (st && st.state === "done") h += `<div class="conn ok">✓ ${esc(st.text)}</div>`;
+  else if (st && st.state === "error") h += `<div class="conn err" style="justify-content:space-between"><span>✕ ${esc(st.text)}</span><button class=linkbtn id="updDismiss" title="Meldung ausblenden">Ausblenden</button></div>`;
+  else if (st && st.state === "done") h += `<div class="conn ok" style="justify-content:space-between"><span>✓ ${esc(st.text)}</span><button class=linkbtn id="updDismiss" title="Meldung ausblenden">Ausblenden</button></div>`;
   if (!u.configured) {
     h += `<div class="infobox">Automatische Updates sind noch nicht eingerichtet. Trag einmalig einen GitHub-Token mit Lesezugriff in die <code>.env</code> ein (<code>GITHUB_TOKEN=…</code>), Anleitung in <code>docs/synology.md</code>. Danach kannst du Updates hier mit einem Klick installieren.</div>`;
     $("updBadge").style.display = "none";
@@ -1024,6 +1024,7 @@ async function loadUpdate(force) {
   $("update").innerHTML = h;
   if ($("updGo")) $("updGo").onclick = () => $("updModal").style.display = "flex";
   if ($("updCheck")) $("updCheck").onclick = () => loadUpdate(true);
+  if ($("updDismiss")) $("updDismiss").onclick = async () => { await fetch("/api/update/status", { method: "DELETE", credentials: "same-origin" }); loadUpdate(); };
   if (updPolling && st && st.state === "error") updPolling = false;
 }
 $("updNo").onclick = () => $("updModal").style.display = "none";
