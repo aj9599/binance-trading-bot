@@ -3,6 +3,10 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 1.5.1 – 10.12.2026
+- Behoben: Das Update per Knopfdruck brach auf der Synology mit „File exists: '/app/dashboard'“ ab. Ordner werden jetzt Datei für Datei überschrieben statt gelöscht
+- Schlägt das Kopieren mittendrin fehl, stellt das Update die alten Dateien sofort wieder her
+
 ## 1.5.0 – 10.12.2026
 - Neuer Bereich „Einstellungen“ im Dashboard: Spot oder Futures, Hebel, Short erlaubt und alle Risiko-Limits direkt umschalten, ohne .env und ohne Neustart
 - Umschalten zwischen Spot und Futures geht nur, wenn keine Position offen ist. Danach starten Tageslimit und Höchststand neu

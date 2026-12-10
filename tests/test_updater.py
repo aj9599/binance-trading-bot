@@ -107,3 +107,27 @@ def test_version_parsing():
 def test_not_configured(tmp_path):
     up = Updater(Store(str(tmp_path / "s.db")), "r/r", "")
     assert up.check() == {"configured": False, "installed": {"sha": None}} or up.check()["configured"] is False
+
+
+def test_install_when_folders_cannot_be_deleted(tmp_path, monkeypatch):
+    """Synology: removing /app/dashboard failed and copytree then hit 'File exists'."""
+    app = app_copy(tmp_path)
+    (app / "dashboard" / "old_file.txt").write_text("stale")
+    monkeypatch.setattr(Updater, "_get", fake_get(make_tarball(REPO, "v3")))
+    real_rmtree = shutil.rmtree
+
+    def stubborn_rmtree(path, ignore_errors=False, **kw):   # deletes nothing inside the app's code folders
+        if Path(path).name in ("bot", "dashboard") and ".previous" not in str(path):
+            if ignore_errors:
+                return
+            raise OSError(16, "Device or resource busy")
+        return real_rmtree(path, ignore_errors=ignore_errors, **kw)
+
+    monkeypatch.setattr(shutil, "rmtree", stubborn_rmtree)
+    st = Store(str(tmp_path / "s.db"))
+    exited = []
+    up = Updater(st, "r/r", "tok", app_dir=app, exit_fn=lambda: exited.append(1))
+    up.install()
+    assert (app / "bot" / "MARKER").read_text() == "v3" and exited == [1]
+    assert not (app / "dashboard" / "old_file.txt").exists()
+    assert (app / ".previous" / "dashboard" / "old_file.txt").exists()
