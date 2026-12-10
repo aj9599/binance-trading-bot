@@ -27,6 +27,9 @@ class FakeBinance(Binance):
                 "balances": [{"asset": k, "free": str(b["_free_" + k]), "locked": str(v - b["_free_" + k])}
                              for k, v in self.bal.items()]}
 
+    def spot_pairs(self, quote="USDT", max_age=3600):
+        return {"BTCUSDT": "BTC", "ETHUSDT": "ETH", "SHIBUSDT": "SHIB"}
+
     def all_prices(self):
         return {"BTCUSDT": self.price("BTCUSDT")}
 

@@ -112,6 +112,41 @@
   .sig p { font-size: 14px; margin: 6px 0 8px; line-height: 1.45; }
   .sig .meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; color: var(--text-muted); }
 
+  .howto { font-size: 14px; line-height: 1.5; color: var(--text-secondary); background: var(--surface-2); border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; }
+  .howto b { color: var(--text-primary); font-weight: 600; }
+  .coins { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .cc { background: var(--surface-2); border-radius: 14px; padding: 16px; }
+  .cc .head { display: flex; justify-content: space-between; align-items: center; }
+  .cc .px { font-size: 22px; font-weight: 650; }
+  .state { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; padding: 12px; border-radius: 12px; font-size: 14px; line-height: 1.45; }
+  .state .ic { font-size: 18px; line-height: 1.2; }
+  .state b { display: block; font-size: 15px; margin-bottom: 2px; }
+  .state.wait { background: rgba(51,140,237,.12); } .state.wait b { color: #8cc0ff; }
+  .state.ready { background: var(--good-bg); } .state.ready b { color: var(--good); }
+  .state.hold { background: var(--good-bg); } .state.hold b { color: var(--good); }
+  .state.off { background: var(--warning-bg); } .state.off b { color: var(--warning); }
+  .next { font-size: 13px; color: var(--text-secondary); margin: 4px 0 2px; display: flex; justify-content: space-between; }
+  .next b { color: var(--text-primary); }
+  .prog { height: 6px; border-radius: 6px; background: var(--surface-3); overflow: hidden; margin-bottom: 14px; }
+  .prog i { display: block; height: 100%; background: linear-gradient(90deg, #338ced, #3ddc84); }
+  .conds { list-style: none; margin: 0 0 12px; padding: 0; }
+  .conds .t { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin: 6px 0 6px; }
+  .conds li { display: grid; grid-template-columns: 22px 1fr; gap: 6px; padding: 7px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
+  .conds li:last-child { border-bottom: 0; }
+  .conds .y { color: var(--good); font-weight: 700; } .conds .n { color: var(--text-muted); font-weight: 700; }
+  .conds small { display: block; color: var(--text-muted); font-size: 12px; margin-top: 2px; }
+  .last { font-size: 13px; color: var(--text-secondary); border-top: 1px solid var(--hair); padding-top: 10px; line-height: 1.45; }
+  .last b { color: var(--text-primary); font-weight: 600; }
+  .chipsel { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+  .cchip { display: inline-flex; align-items: center; gap: 8px; background: var(--surface-2); border: 1px solid var(--border); border-radius: 99px; padding: 5px 6px 5px 8px; font-size: 14px; }
+  .cchip button { border: 0; background: var(--surface-3); width: 24px; height: 24px; padding: 0; border-radius: 50%; color: var(--text-secondary); font-size: 14px; line-height: 1; }
+  .cchip.locked button { opacity: .35; cursor: not-allowed; }
+  .addcoin { display: flex; gap: 8px; } .addcoin input { flex: 1; font-size: 15px; padding: 10px 12px; }
+  .warnbox { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; margin-top: 10px; background: var(--warning-bg); color: var(--warning); }
+  .infobox { font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 10px; margin-top: 10px; background: var(--surface-2); color: var(--text-secondary); }
+  .coinmsg { font-size: 13px; color: var(--text-secondary); align-self: center; }
+  button:disabled { opacity: .45; cursor: default; }
+  .events .check { color: var(--text-secondary); }
   .events { max-height: 300px; overflow: auto; font-size: 13px; }
   .events div { padding: 8px 0; border-bottom: 1px solid var(--hair); color: var(--text-secondary); display: grid; grid-template-columns: 104px 1fr; gap: 10px; }
   .events time { color: var(--text-muted); font-size: 12px; }
@@ -126,7 +161,7 @@
   input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); width: 100%; }
   .err-text { color: var(--critical); font-size: 13px; min-height: 18px; margin-top: 8px; }
 
-  @media (max-width: 900px) { .grid2, .hero { grid-template-columns: 1fr; } }
+  @media (max-width: 900px) { .grid2, .hero, .coins { grid-template-columns: 1fr; } }
   @media (max-width: 600px) {
     header { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; gap: 8px; }
     .brand span.t { display: none; }
@@ -170,9 +205,28 @@
     </div>
   </section>
 
+  <section class="card">
+    <h2>Was macht der Bot gerade? <small id="lastBeat"></small></h2>
+    <div class="howto">Der Bot überwacht alle 30 Sekunden Kurse und Stop-Loss. <b>Kaufen oder verkaufen entscheidet er nur, wenn eine 4-Stunden-Kerze schliesst</b>
+      (<span id="checkTimes">01:00, 05:00, 09:00, 13:00, 17:00, 21:00</span> Uhr). Er kauft nur bei einem frischen Aufwärtstrend. Tage ohne Trade sind deshalb normal und kein Fehler.</div>
+    <div class="coins" id="signals"></div>
+  </section>
+
+  <section class="card">
+    <h2>Coins verwalten <small>womit der Bot handeln darf</small></h2>
+    <div class="chipsel" id="coinChips"></div>
+    <form class="addcoin" id="addCoin" autocomplete="off">
+      <input id="coinInput" list="pairList" placeholder="Coin hinzufügen, z. B. SOL oder SHIB">
+      <datalist id="pairList"></datalist>
+      <button type="submit">Hinzufügen</button>
+    </form>
+    <div id="coinWarn"></div>
+    <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="saveCoins" disabled>Speichern</button><span id="coinMsg" class="coinmsg"></span></div>
+  </section>
+
   <section class="grid2">
     <div class="card"><h2>Binance-Konto <small id="acctUpdated"></small></h2><div id="account"></div></div>
-    <div class="card"><h2>Marktsignal <small>was der Bot gerade sieht</small></h2><div id="signals"></div></div>
+    <div class="card"><h2>Aktivität <small>jede Prüfung und jeder Trade</small></h2><div class="events" id="events"></div></div>
   </section>
 
   <section class="card">
@@ -180,10 +234,7 @@
     <div id="positions" class="scroll"></div>
   </section>
 
-  <section class="grid2">
-    <div class="card"><h2>Trades</h2><div id="trades" class="scroll" style="max-height:340px;overflow:auto"></div></div>
-    <div class="card"><h2>Ereignisse</h2><div class="events" id="events"></div></div>
-  </section>
+  <section class="card"><h2>Trades</h2><div id="trades" class="scroll" style="max-height:340px;overflow:auto"></div></section>
 </main>
 
 <div class="modal" id="killModal"><div class="box">
@@ -256,7 +307,7 @@ async function refresh() {
     $("dd").textContent = (dd ? "−" : "") + dd.toFixed(2) + "%"; $("ddBar").style.width = Math.min(100, dd / ddlim * 100) + "%";
     $("ddLimit").textContent = `Bot stoppt ab −${ddlim}%`;
 
-    renderAccount(s); renderSignals(s);
+    renderAccount(s); renderSignals(s); renderCoins(s);
 
     $("positions").innerHTML = s.positions.length ? `<table class=num><tr><th>Coin</th><th class="r hide-sm">Menge</th><th class="r hide-sm">Einstieg</th><th class=r>Kurs</th><th class=r>Stop-Loss</th><th class="r hide-sm">Wert</th><th class=r>Gewinn</th></tr>` +
       s.positions.map(p => `<tr><td>${coin(p.symbol)}</td><td class="r hide-sm">${fmt(p.qty, 5)}</td><td class="r hide-sm">${fmt(p.entry)}</td><td class=r>${fmt(p.price)}</td><td class=r>${fmt(p.stop)}</td><td class="r hide-sm">${fmt(p.value)}</td><td class="r ${cls(p.upnl)}">${signed(p.upnl)}<br><small>${p.upnl_pct.toFixed(2)}%</small></td></tr>`).join("") + `</table>`
@@ -266,7 +317,8 @@ async function refresh() {
       trades.map(x => `<tr><td>${dt(x.ts)}</td><td>${coin(x.symbol)}</td><td><span class="side ${x.side}">${x.side === "BUY" ? "KAUF" : "VERKAUF"}</span></td><td class="r hide-sm">${fmt(x.price)}</td><td class="r ${cls(x.pnl)}">${x.pnl == null ? "" : signed(x.pnl)}</td><td class=hide-sm>${{ entry: "Kaufsignal", signal: "Trendende", stop: "Stop-Loss", kill: "Notstopp", end: "Ende" }[x.reason] || esc(x.reason)}</td></tr>`).join("") + `</table>`
       : `<div class=empty>Noch keine Trades.</div>`;
 
-    $("events").innerHTML = events.map(e => `<div class="${e.level}"><time>${dt(e.ts)}</time><span>${esc(e.msg)}</span></div>`).join("") || `<div class=empty>Noch keine Ereignisse.</div>`;
+    const icon = { check: "🔎", warn: "⚠️", error: "⛔", info: "•" };
+    $("events").innerHTML = events.map(e => `<div class="${e.level}"><time>${dt(e.ts)}</time><span>${icon[e.level] || "•"} ${esc(e.msg)}</span></div>`).join("") || `<div class=empty>Noch keine Ereignisse.</div>`;
     drawChart();
   } catch (e) {
     if (e.message !== "auth") { $("statusText").textContent = "Bot nicht erreichbar"; $("dot").className = "dot off"; }
@@ -294,21 +346,92 @@ function renderAccount(s) {
   $("account").innerHTML = h;
 }
 
+const dur = sec => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
+  return h ? `${h} Std ${m} min` : m ? `${m} min ${x} s` : `${x} s`; };
+const pct = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
+
 function renderSignals(s) {
-  const entries = Object.entries(s.market || {}).filter(([sym]) => s.symbols.includes(sym));
+  const entries = Object.entries(s.market || {}).filter(([sym, m]) => s.symbols.includes(sym) || m.in_position);
   if (!entries.length) { $("signals").innerHTML = `<div class=empty>Warte auf die ersten Kerzen…</div>`; return; }
-  const words = m => m.in_position ? "Position offen: der Bot hält, bis der Stop-Loss greift oder der Trend dreht."
-    : m.fast_above_slow && m.above_trend ? "Aufwärtstrend läuft schon. Der Bot steigt nicht verspätet ein und wartet auf das nächste frische Kaufsignal."
-    : m.above_trend ? `Über dem langen Trend (${m.labels.trend}). Kaufsignal, sobald ${m.labels.fast} über ${m.labels.slow} kreuzt.`
-    : `Unter dem langen Trend (${m.labels.trend}): kein Aufwärtstrend, der Bot bleibt draussen.`;
+  const q = s.quote_asset || "USDT", free = s.account ? s.account.free_quote : null;
+  const active = s.enabled && !s.paused_reason, stale = s.heartbeat_age == null || s.heartbeat_age > 180;
+  $("lastBeat").textContent = stale ? "Bot meldet sich nicht" : "letzte Überwachung " + ago(Date.now() / 1000 - s.heartbeat_age);
+  const first = entries[0][1];
+  if (first.next_check) { const step = first.next_check - first.candle_time - (first.next_check - first.candle_time) / 2;
+    const hrs = []; for (let i = 0; i < 6; i++) hrs.push(dt(first.next_check + i * step, { hour: "2-digit", minute: "2-digit" }));
+    if (step === 14400) $("checkTimes").textContent = hrs.sort().join(", "); }
   $("signals").innerHTML = entries.map(([sym, m]) => {
-    const chip = (ok, yes, no) => `<span class="chip ${ok ? "yes" : "no"}">${ok ? "✓ " + yes : "✕ " + no}</span>`;
-    return `<div class=sig><div class=head>${coin(sym)}<span class="px num">${fmt(m.price)}</span></div>
-      <div class=chips>${chip(m.above_trend, "über " + m.labels.trend, "unter " + m.labels.trend)}${chip(m.fast_above_slow, m.labels.fast + " über " + m.labels.slow, m.labels.fast + " unter " + m.labels.slow)}${m.in_position ? chip(true, "Position offen", "") : ""}</div>
-      <p>${words(m)}</p>
-      <div class="meta num"><span>${m.labels.fast} ${fmt(m.ema_fast, 0)} · ${m.labels.slow} ${fmt(m.ema_slow, 0)} · ${m.labels.trend} ${fmt(m.ema_trend, 0)}</span><span>nächste Prüfung ${dt(m.next_check)}</span></div></div>`;
+    const L = m.labels, li = (ok, title, sub) => `<li><span class="${ok ? "y" : "n"}">${ok ? "✓" : "○"}</span><span>${title}<small>${sub}</small></span></li>`;
+    let state, conds;
+    if (m.in_position) {
+      const stopDist = m.stop ? (m.price / m.stop - 1) * 100 : null;
+      state = `<div class="state hold"><span class=ic>📈</span><div><b>Position offen – der Bot hält</b>Gekauft zu ${fmt(m.entry)}. Er verkauft automatisch, sobald eine der Bedingungen unten eintritt.</div></div>`;
+      conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot verkauft, wenn…</li>
+        ${li(false, `der Kurs auf den Stop-Loss bei ${fmt(m.stop)} fällt`, `aktuell ${stopDist == null ? "–" : stopDist.toFixed(1) + "%"} darüber · der Stop liegt direkt bei Binance und wird bei steigenden Kursen nachgezogen`)}
+        ${li(false, `${L.fast} unter ${L.slow} kreuzt (Trend dreht)`, `${L.fast} liegt ${pct(m.fast_gap_pct)} zur ${L.slow}`)}</ul>`;
+    } else {
+      const c1 = m.above_trend, c2fresh = false, c3 = active, c4 = free == null ? null : free >= 6;
+      let c2sub;
+      if (m.fast_above_slow) c2sub = `${L.fast} ist schon ${pct(m.fast_gap_pct)} über ${L.slow}${m.last_cross_up ? " (seit " + dt(m.last_cross_up, { day: "numeric", month: "short" }) + ")" : ""}. Der Bot steigt nicht verspätet ein und wartet auf die nächste frische Kreuzung.`;
+      else c2sub = `${L.fast} liegt noch ${Math.abs(m.fast_gap_pct).toFixed(1)}% unter ${L.slow}. Je näher an 0%, desto näher das Kaufsignal.`;
+      const missing = !c1 ? `Kein Aufwärtstrend (Kurs unter ${L.trend})` : !c3 ? "Bot ist pausiert" : c4 === false ? `Zu wenig freie ${q}` : "Wartet auf ein frisches Kaufsignal";
+      state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${c3 ? "⏳" : "⏸"}</span><div><b>${missing}</b>Kein Kauf, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
+      conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot kauft, wenn alle erfüllt sind:</li>
+        ${li(c1, `Kurs über ${L.trend} (langfristiger Aufwärtstrend)`, `Kurs ${pct(m.trend_gap_pct)} zur ${L.trend} (${fmt(m.ema_trend, 0)})`)}
+        ${li(c2fresh, `${L.fast} kreuzt frisch über ${L.slow} (Kaufsignal)`, c2sub)}
+        ${li(c3, "Bot läuft, kein Tageslimit", c3 ? "ok" : s.paused_reason ? "Tageslimit erreicht, Pause bis Mitternacht UTC" : "im Dashboard pausiert")}
+        ${li(c4 !== false, `Genug freie ${q} (mind. ca. 6)`, free == null ? "noch unbekannt" : `${fmt(free)} ${q} frei`)}</ul>`;
+    }
+    const total = m.next_check - m.candle_time - (m.next_check - m.candle_time) / 2, now = Date.now() / 1000;
+    const left = m.next_check - now, done = Math.min(100, Math.max(0, (1 - left / total) * 100));
+    const d = m.decision;
+    const last = d ? `<div class=last>Letzte Entscheidung (${dt(d.time)}): <b>${esc(d.text)}</b></div>` : `<div class=last>Noch keine Entscheidung seit dem Start. Die erste kommt bei der nächsten Kerze.</div>`;
+    return `<div class=cc><div class=head>${coin(sym)}<span class="px num">${fmt(m.price)}</span></div>${state}
+      <div class=next><span>Nächste Entscheidung um <b>${dt(m.next_check, { hour: "2-digit", minute: "2-digit" })}</b></span><span class=num data-countdown="${m.next_check}">in ${dur(left)}</span></div>
+      <div class=prog><i style="width:${done}%"></i></div>${conds}${last}</div>`;
   }).join("");
 }
+setInterval(() => document.querySelectorAll("[data-countdown]").forEach(e => {
+  const left = +e.dataset.countdown - Date.now() / 1000; e.textContent = left > 0 ? "in " + dur(left) : "läuft gerade…"; }), 1000);
+
+// ---- coin selection ----
+let draft = null, pairs = null;
+async function loadPairs() {
+  if (pairs) return; try { pairs = await api("/api/pairs"); } catch { pairs = []; }
+  $("pairList").innerHTML = pairs.map(p => `<option value="${p.replace(/USDT$/, "")}">${p}</option>`).join("");
+}
+function renderCoins(s) {
+  if (!draft) draft = [...s.symbols];
+  const open = new Set(s.positions.map(p => p.symbol)), q = s.quote_asset || "USDT";
+  $("coinChips").innerHTML = draft.map(sym => `<span class="cchip ${open.has(sym) ? "locked" : ""}">${coin(sym)}<button type=button data-rm="${sym}" title="${open.has(sym) ? "Position offen – erst nach dem Verkauf entfernbar" : "Entfernen"}">×</button></span>`).join("");
+  const dirty = draft.join() !== s.symbols.join();
+  $("saveCoins").disabled = !dirty || !draft.length;
+  // warnings
+  const budget = (s.max_capital > 0 ? s.max_capital : (s.account ? s.account.free_quote : s.equity)) || 0;
+  const perPos = budget * s.limits.max_position_pct;
+  const w = [];
+  if (perPos && perPos < 6) w.push(`Pro Position stehen nur ca. ${fmt(perPos)} ${q} zur Verfügung (MAX_POSITION_PCT ${s.limits.max_position_pct * 100}% von ${fmt(budget)}). Binance verlangt mind. ca. 5 ${q}, Kaufsignale werden sonst übersprungen.`);
+  const alts = draft.filter(x => !["BTCUSDT", "ETHUSDT"].includes(x));
+  if (alts.length) w.push(`Altcoins (${alts.map(x => x.replace(/USDT$/, "")).join(", ")}) schwanken stärker. Im Backtest 2020–2026 wurden die Ergebnisse mit 5–8 Coins deutlich schlechter (Rückgang bis −50% statt −17% mit BTC + ETH). Der Bot ist dafür nicht optimiert.`);
+  if (draft.length > s.limits.max_open_positions) w.push(`Der Bot hält höchstens ${s.limits.max_open_positions} Position(en) gleichzeitig (MAX_OPEN_POSITIONS). Bei ${draft.length} Coins nimmt er das erste Kaufsignal, die anderen werden übersprungen, solange das Maximum erreicht ist.`);
+  $("coinWarn").innerHTML = w.map(t => `<div class="warnbox">⚠️ ${t}</div>`).join("") +
+    (dirty ? `<div class="infobox">Änderung noch nicht gespeichert. Nach dem Speichern gilt sie ab der nächsten Prüfung (innerhalb von 30 s), ohne Neustart.</div>` : "");
+}
+$("coinChips").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || b.closest(".locked")) return;
+  draft = draft.filter(x => x !== b.dataset.rm); renderCoins(state); });
+$("coinInput").addEventListener("focus", loadPairs);
+$("addCoin").onsubmit = async e => {
+  e.preventDefault(); await loadPairs();
+  let v = $("coinInput").value.trim().toUpperCase(); if (!v) return;
+  if (!v.endsWith("USDT")) v += "USDT";
+  if (pairs.length && !pairs.includes(v)) { $("coinMsg").textContent = `${v} gibt es bei Binance nicht als Spot-Paar.`; return; }
+  if (!draft.includes(v)) draft.push(v); $("coinInput").value = ""; $("coinMsg").textContent = ""; renderCoins(state);
+};
+$("saveCoins").onclick = async () => {
+  const r = await fetch("/api/symbols", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbols: draft }) });
+  const j = await r.json();
+  if (r.ok) { $("coinMsg").textContent = "Gespeichert ✓"; draft = null; refresh(); } else $("coinMsg").textContent = j.detail || "Fehler";
+};
 
 let points = [];
 function drawChart() {

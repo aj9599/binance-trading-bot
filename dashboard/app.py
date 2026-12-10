@@ -23,7 +23,10 @@ STATIC = {  # path -> (file, media type)
 COOKIE = "bot_session"
 
 
-def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
+MAX_COINS = 10
+
+
+def create_app(cfg: Settings, store: Store, price_fn=None, ex=None) -> FastAPI:
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
 
     def ok(token: str) -> bool:
@@ -77,7 +80,7 @@ def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
         day_start = store.get("day_start_equity", eq) or eq
         hb = store.get("heartbeat")
         return {
-            "mode": cfg.mode, "symbols": cfg.symbols, "interval": cfg.interval,
+            "mode": cfg.mode, "symbols": store.get("symbols") or cfg.symbols, "interval": cfg.interval,
             "enabled": bool(store.get("enabled")), "paused_reason": store.get("paused_reason"),
             "heartbeat_age": time.time() - hb if hb else None,
             "equity": eq, "start_equity": start, "total_pnl": eq - start,
@@ -103,6 +106,38 @@ def create_app(cfg: Settings, store: Store, price_fn=None) -> FastAPI:
     @app.get("/api/events", dependencies=[Depends(auth)])
     def events(limit: int = 100):
         return store.q("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))
+
+    @app.get("/api/pairs", dependencies=[Depends(auth)])
+    def pairs():
+        """Tradable spot pairs against the quote asset, for the coin picker."""
+        if ex is None:
+            return []
+        try:
+            return sorted(ex.spot_pairs(cfg.quote_asset))
+        except Exception as e:
+            raise HTTPException(502, f"Binance nicht erreichbar: {e}")
+
+    class Symbols(BaseModel):
+        symbols: list[str]
+
+    @app.post("/api/symbols", dependencies=[Depends(auth)])
+    def set_symbols(body: Symbols):
+        wanted = list(dict.fromkeys(s.strip().upper() for s in body.symbols if s.strip()))
+        if not wanted:
+            raise HTTPException(400, "Mindestens ein Coin nötig.")
+        if len(wanted) > MAX_COINS:
+            raise HTTPException(400, f"Höchstens {MAX_COINS} Coins.")
+        if ex is not None:
+            valid = ex.spot_pairs(cfg.quote_asset)
+            bad = [s for s in wanted if s not in valid]
+            if bad:
+                raise HTTPException(400, f"Bei Binance nicht handelbar gegen {cfg.quote_asset}: {', '.join(bad)}")
+        elif any(not s.endswith(cfg.quote_asset) for s in wanted):
+            raise HTTPException(400, f"Nur Paare gegen {cfg.quote_asset}.")
+        old = store.get("symbols") or cfg.symbols
+        store.set("symbols", wanted)
+        store.log(f"Coins im Dashboard geändert: {', '.join(old)} → {', '.join(wanted)}")
+        return {"symbols": wanted}
 
     class Toggle(BaseModel):
         enabled: bool

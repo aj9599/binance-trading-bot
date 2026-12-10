@@ -24,7 +24,7 @@ def main():
         cfg.validate()
         ex = Binance(cfg.base_url, cfg.api_key, cfg.api_secret)
         threading.Thread(target=Engine(cfg, store, ex).run_forever, daemon=True).start()
-    app = create_app(cfg, store, price_fn=ex.price if ex else None)
+    app = create_app(cfg, store, price_fn=ex.price if ex else None, ex=ex)
     print(f"Dashboard: http://{cfg.dashboard_host}:{cfg.dashboard_port}")
     uvicorn.run(app, host=cfg.dashboard_host, port=cfg.dashboard_port, log_level="warning")
 
