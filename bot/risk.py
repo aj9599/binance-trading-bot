@@ -11,14 +11,21 @@ class RiskParams:
     max_drawdown_pct: float = 0.15    # bot disables itself after -15% from peak
 
 
-def position_size(equity: float, entry: float, stop: float, free_quote: float, r: RiskParams) -> float:
-    """Quantity in base asset. Returns 0 if the trade is not allowed."""
-    if entry <= 0 or stop <= 0 or stop >= entry or equity <= 0:
+def position_size(equity: float, entry: float, stop: float, free_quote: float, r: RiskParams,
+                  side: str = "long", leverage: float = 1.0) -> float:
+    """Quantity in base asset. Returns 0 if the trade is not allowed.
+
+    The risk and position caps apply to the full position value, so leverage
+    never makes a trade bigger or riskier; it only lowers the margin it ties up.
+    """
+    if entry <= 0 or stop <= 0 or equity <= 0 or leverage < 1:
+        return 0.0
+    if (side == "long" and stop >= entry) or (side == "short" and stop <= entry):
         return 0.0
     risk_amount = equity * r.risk_per_trade
-    qty_by_risk = risk_amount / (entry - stop)
+    qty_by_risk = risk_amount / abs(entry - stop)
     qty_by_cap = equity * r.max_position_pct / entry
-    qty_by_cash = free_quote * 0.995 / entry   # keep room for fees
+    qty_by_cash = free_quote * leverage * 0.995 / entry   # keep room for fees
     return max(0.0, min(qty_by_risk, qty_by_cap, qty_by_cash))
 
 

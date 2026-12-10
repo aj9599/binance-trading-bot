@@ -70,10 +70,14 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
                 px = price_fn(s) if price_fn else p["entry"]
             except Exception:
                 px = p["entry"]
-            positions.append(p | {"price": px, "value": p["qty"] * px,
-                                  "upnl": p["qty"] * px - p["cost"],
-                                  "upnl_pct": (p["qty"] * px / p["cost"] - 1) * 100 if p["cost"] else 0})
-        sells = store.q("SELECT pnl FROM trades WHERE side='SELL'")
+            side = p.get("side") or "long"
+            if side == "short":   # futures short: profit when the price falls
+                upnl = (p["entry"] - px) * p["qty"] - max(0.0, p["cost"] - p["qty"] * p["entry"])
+            else:
+                upnl = p["qty"] * px - p["cost"]
+            positions.append(p | {"side": side, "price": px, "value": p["qty"] * px, "upnl": upnl,
+                                  "upnl_pct": upnl / p["cost"] * 100 if p["cost"] else 0})
+        sells = store.q("SELECT pnl FROM trades WHERE pnl IS NOT NULL")   # closed trades, long or short
         wins = [t for t in sells if (t["pnl"] or 0) > 0]
         eq = store.get("last_equity", 0) or 0
         first = store.q("SELECT equity FROM equity ORDER BY ts LIMIT 1")
@@ -92,6 +96,7 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
             "account": store.get("account"), "market": store.get("market") or {},
             "connection": store.get("connection"), "max_capital": cfg.max_capital,
             "quote_asset": cfg.quote_asset,
+            "market_type": cfg.market, "leverage": cfg.leverage if cfg.futures else 1, "shorts": cfg.shorts,
             "limits": vars(cfg.risk),
         }
 

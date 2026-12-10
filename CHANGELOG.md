@@ -3,6 +3,15 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 1.4.0 – 10.12.2026
+- Neu: Futures-Modus (USDⓈ-M) mit Long **und** Short. Short-Regel ist das Spiegelbild: Kurs unter EMA200 und EMA20 kreuzt unter EMA50
+- Einstellungen in der .env: MARKET=futures, LEVERAGE (1 bis 5), ALLOW_SHORT. Ohne diese Zeilen bleibt alles wie bisher (Spot, nur Long)
+- Futures-Stop-Loss als Stop-Market-Order direkt bei Binance: schliesst die Position auch bei einem schnellen Absturz
+- Isolierte Margin und One-Way-Modus werden automatisch eingestellt
+- Dashboard zeigt Long/Short, Hebel, Futures-Wallet und die Short-Bedingungen pro Coin
+- Mehr Sicherheit, auch für Spot: Fällt der Kurs mehr als 1 % unter einen Stop-Loss, der nicht ausgelöst hat, verkauft der Bot sofort zum Marktpreis. Lässt sich ein Stop-Loss nicht setzen, wird die Position sofort geschlossen
+- Backtest kann Futures mit Short, Hebel, Gebühren und Funding rechnen
+
 ## 1.3.0 – 10.12.2026
 - Neuer Bereich „Was macht der Bot gerade?“: pro Coin die Kauf- und Verkaufsbedingungen mit aktuellen Werten, Countdown bis zur nächsten Entscheidung und die letzte Entscheidung mit Begründung
 - Jede 4-Stunden-Prüfung erscheint im Aktivitäts-Log, auch wenn nichts gekauft wird

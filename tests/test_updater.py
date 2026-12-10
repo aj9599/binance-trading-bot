@@ -1,3 +1,4 @@
+from bot.version import __version__
 import base64
 import io
 import json
@@ -69,7 +70,7 @@ def test_check_and_install(tmp_path, monkeypatch):
     st = Store(str(tmp_path / "s.db"))
     up = Updater(st, "aj9599/binance-trading-bot", "tok", app_dir=app, exit_fn=lambda: exited.append(1))
     info = up.check()
-    assert info["update_available"] and info["installed"]["version"] == "1.3.0"
+    assert info["update_available"] and info["installed"]["version"] == __version__
     assert info["latest"]["version"] == "9.0.0" and [c["version"] for c in info["changes"]] == ["9.0.0"]
     assert info["changes"][0]["items"] == ["Neue Sache", "Noch eine"]
     up.install()
