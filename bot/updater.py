@@ -57,6 +57,27 @@ def changelog_entries(text):
 API = "https://api.github.com"
 
 
+def sync_dir(src: Path, dst: Path):
+    """Make dst a copy of src by overwriting files in place.
+
+    Deleting a whole folder can fail inside some container storage drivers
+    (Synology), so folders are never removed and recreated. Files that no
+    longer exist in src are removed where possible; a leftover file is harmless.
+    """
+    shutil.copytree(src, dst, dirs_exist_ok=True)
+    for root, dirs, files in os.walk(dst, topdown=False):
+        rel = Path(root).relative_to(dst)
+        for f in files:
+            if not (src / rel / f).exists():
+                try:
+                    (Path(root) / f).unlink()
+                except OSError:
+                    pass
+        for d in dirs:
+            if not (src / rel / d).exists():
+                shutil.rmtree(Path(root) / d, ignore_errors=True)
+
+
 class Updater:
     def __init__(self, store, repo: str, token: str, branch: str = "main", app_dir: Path = APP, exit_fn=None,
                  trading_lock=None):
@@ -174,22 +195,31 @@ class Updater:
             self.status("Installiere…")
             prev = self.app / ".previous"
             shutil.rmtree(prev, ignore_errors=True)
-            prev.mkdir()
+            prev.mkdir(exist_ok=True)
             for name in MANAGED + ["VERSION"]:
                 p = self.app / name
                 if p.is_dir():
-                    shutil.copytree(p, prev / name)
+                    sync_dir(p, prev / name)
                 elif p.exists():
                     shutil.copy2(p, prev / name)
-            for name in MANAGED:
-                s, d = src / name, self.app / name
-                if not s.exists():
-                    continue
-                if s.is_dir():
-                    shutil.rmtree(d, ignore_errors=True)
-                    shutil.copytree(s, d)
-                else:
-                    shutil.copy2(s, d)
+            try:
+                for name in MANAGED:
+                    s, d = src / name, self.app / name
+                    if not s.exists():
+                        continue
+                    if s.is_dir():
+                        sync_dir(s, d)
+                    else:
+                        shutil.copy2(s, d)
+            except Exception:
+                # half-installed code must never be started: put the old files back
+                for name in MANAGED:
+                    b = prev / name
+                    if b.is_dir():
+                        sync_dir(b, self.app / name)
+                    elif b.exists():
+                        shutil.copy2(b, self.app / name)
+                raise
         (self.app / "VERSION").write_text(json.dumps({"sha": sha, "installed_at": time.time()}))
         (self.app / ".just_updated").write_text(sha)
         self.store.log(f"Update auf Version {version} installiert. Neustart…")
