@@ -2,15 +2,15 @@
 
 How it works (no Docker socket needed):
 1. Ask the GitHub API for the newest commit on the branch (read-only token).
-2. Download that version as a tarball, unpack it into a staging folder and check
-   that it imports.
-3. Back up the running code to .previous, copy the new code over it, install
-   changed requirements, write VERSION and exit. Docker's restart policy starts
-   the container again with the new code. start.sh restores .previous if the new
-   version does not stay up.
+2. Download that version as a tarball and unpack it into its own folder in the
+   state volume (see bot/releases.py). The program files of the image are never
+   touched: on the Synology they are not writable by the bot.
+3. Check that the new code imports, point releases/current at it and exit.
+   Docker's restart policy starts the container again; launch.py starts the new
+   code and goes back to the previous one if it does not stay up for 60 s.
 
-The container's own filesystem survives a restart, so the update stays. If the
-image is rebuilt later, the dashboard simply offers the update again.
+Updates live in the state volume, so they survive restarts and rebuilds. A rebuilt
+image with a newer version wins over an older update.
 """
 import base64
 import io
@@ -28,19 +28,10 @@ from pathlib import Path
 
 import requests
 
+from .releases import code_version, parse_version, pick, read, releases_dir, version_from_source
+
 APP = Path(__file__).resolve().parent.parent
-MANAGED = ["bot", "dashboard", "run.py", "requirements.txt", "start.sh", "CHANGELOG.md"]
-
-
-def parse_version(v):
-    """'1.2.10' -> (1, 2, 10); anything unparsable sorts lowest."""
-    m = re.match(r"^\s*v?(\d+)\.(\d+)\.(\d+)", v or "")
-    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
-
-
-def version_from_source(text):
-    m = re.search(r'__version__\s*=\s*["\']([^"\']+)["\']', text or "")
-    return m.group(1) if m else None
+KEEP = 2   # release folders kept: the current one and the one before
 
 
 def changelog_entries(text):
@@ -57,33 +48,16 @@ def changelog_entries(text):
 API = "https://api.github.com"
 
 
-def sync_dir(src: Path, dst: Path):
-    """Make dst a copy of src by overwriting files in place.
-
-    Deleting a whole folder can fail inside some container storage drivers
-    (Synology), so folders are never removed and recreated. Files that no
-    longer exist in src are removed where possible; a leftover file is harmless.
-    """
-    shutil.copytree(src, dst, dirs_exist_ok=True)
-    for root, dirs, files in os.walk(dst, topdown=False):
-        rel = Path(root).relative_to(dst)
-        for f in files:
-            if not (src / rel / f).exists():
-                try:
-                    (Path(root) / f).unlink()
-                except OSError:
-                    pass
-        for d in dirs:
-            if not (src / rel / d).exists():
-                shutil.rmtree(Path(root) / d, ignore_errors=True)
-
-
 class Updater:
     def __init__(self, store, repo: str, token: str, branch: str = "main", app_dir: Path = APP, exit_fn=None,
-                 trading_lock=None):
+                 trading_lock=None, rel_dir: Path = None, image_dir: Path = None, launcher: bool = None):
         self.store, self.repo, self.token, self.branch = store, repo, token, branch
         self.trading_lock = trading_lock   # held while the engine is mid-step (e.g. placing an order)
-        self.app = Path(app_dir)
+        self.app = Path(app_dir)            # the code that is running now
+        self.rel = Path(rel_dir) if rel_dir else releases_dir()
+        self.image = Path(image_dir or os.getenv("BOT_IMAGE_DIR") or self.app)
+        # updates only take effect when the bot was started by launch.py (Docker: start.sh)
+        self.launcher = os.getenv("BOT_LAUNCHER") == "1" if launcher is None else launcher
         self.exit_fn = exit_fn or (lambda: os._exit(0))
         self._cache = None
         self._lock = threading.Lock()
@@ -94,15 +68,15 @@ class Updater:
         return bool(self.token and self.repo)
 
     def installed(self) -> dict:
-        info = {}
-        f = self.app / "VERSION"
+        """The version that runs, or that will run after the restart an update triggers."""
+        code = pick(self.rel, self.image) if self.launcher else self.app
+        info = {"version": code_version(code), "dir": str(code)}
+        f = code / "VERSION"
         if f.exists():
             try:
-                info = json.loads(f.read_text())
+                info = json.loads(f.read_text()) | info
             except ValueError:
                 pass
-        vf = self.app / "bot" / "version.py"
-        info["version"] = version_from_source(vf.read_text()) if vf.exists() else None
         return info
 
     def _file(self, path, ref):
@@ -165,13 +139,18 @@ class Updater:
             self._lock.release()
 
     def install(self):
+        if not self.launcher:
+            raise RuntimeError("der Bot wurde nicht über launch.py gestartet (Docker: start.sh). "
+                               "Bitte einmal manuell aktualisieren")
         info = self.check(force=True)
         if not info.get("update_available"):
             raise RuntimeError("keine neuere Version vorhanden")
         sha, version = info["latest"]["sha"], info["latest"]["version"]
+        self.rel.mkdir(parents=True, exist_ok=True)
+        target = self.rel / f"{version}-{sha[:7]}"
         self.status("Lade neue Version von GitHub…")
         blob = self._get(f"/repos/{self.repo}/tarball/{sha}", allow_redirects=True).content
-        with tempfile.TemporaryDirectory(dir=self.app) as tmp:
+        with tempfile.TemporaryDirectory(dir=self.rel, prefix=".download-") as tmp:
             with tarfile.open(fileobj=io.BytesIO(blob), mode="r:gz") as tar:
                 tar.extractall(tmp, filter="data")
             src = next(Path(tmp).iterdir())          # GitHub wraps everything in one folder
@@ -180,51 +159,40 @@ class Updater:
                 raise RuntimeError(f"Download unvollständig ({', '.join(missing)} fehlt).")
 
             self.status("Prüfe die neue Version…")
+            env = dict(os.environ)
             new_reqs = (src / "requirements.txt").read_text() if (src / "requirements.txt").exists() else ""
             old_reqs = (self.app / "requirements.txt").read_text() if (self.app / "requirements.txt").exists() else ""
             if new_reqs != old_reqs:
                 self.status("Installiere neue Python-Pakete…")
-                subprocess.run([sys.executable, "-m", "pip", "install", "--user", "--quiet",
-                                "--disable-pip-version-check", "-r", str(src / "requirements.txt")],
+                subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
+                                "--target", str(src / ".deps"), "-r", str(src / "requirements.txt")],
                                check=True, timeout=900)
+                env["PYTHONPATH"] = str(src / ".deps")
             test = subprocess.run([sys.executable, "-c", "import run, bot.engine, dashboard.app"],
-                                  cwd=src, capture_output=True, text=True, timeout=120)
+                                  cwd=src, env=env, capture_output=True, text=True, timeout=120)
             if test.returncode != 0:
                 raise RuntimeError("neue Version startet nicht: " + (test.stderr.strip().splitlines() or ["?"])[-1])
 
             self.status("Installiere…")
-            prev = self.app / ".previous"
-            shutil.rmtree(prev, ignore_errors=True)
-            prev.mkdir(exist_ok=True)
-            for name in MANAGED + ["VERSION"]:
-                p = self.app / name
-                if p.is_dir():
-                    sync_dir(p, prev / name)
-                elif p.exists():
-                    shutil.copy2(p, prev / name)
-            try:
-                for name in MANAGED:
-                    s, d = src / name, self.app / name
-                    if not s.exists():
-                        continue
-                    if s.is_dir():
-                        sync_dir(s, d)
-                    else:
-                        shutil.copy2(s, d)
-            except Exception:
-                # half-installed code must never be started: put the old files back
-                for name in MANAGED:
-                    b = prev / name
-                    if b.is_dir():
-                        sync_dir(b, self.app / name)
-                    elif b.exists():
-                        shutil.copy2(b, self.app / name)
-                raise
-        (self.app / "VERSION").write_text(json.dumps({"sha": sha, "installed_at": time.time()}))
-        (self.app / ".just_updated").write_text(sha)
+            (src / "VERSION").write_text(json.dumps({"sha": sha, "installed_at": time.time()}))
+            shutil.rmtree(target, ignore_errors=True)
+            if target.exists():
+                target = self.rel / f"{version}-{sha[:7]}-{int(time.time())}"
+            src.rename(target)
+        running = "" if self.app.resolve() == self.image.resolve() else self.app.name
+        (self.rel / "previous").write_text(running)
+        (self.rel / "current").write_text(target.name)
+        (self.rel / "just_updated").write_text(sha)
+        self._prune({target.name, running})
         self.store.log(f"Update auf Version {version} installiert. Neustart…")
         self.status(f"Version {version} installiert. Der Bot startet neu…", "restarting")
         if self.trading_lock is not None:
             self.trading_lock.acquire(timeout=120)   # never restart in the middle of an order
         time.sleep(2)
         self.exit_fn()
+
+    def _prune(self, keep):
+        """Delete old release folders (best effort; a leftover folder is harmless)."""
+        for d in self.rel.iterdir():
+            if d.is_dir() and d.name not in keep:
+                shutil.rmtree(d, ignore_errors=True)

@@ -9,10 +9,10 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY bot ./bot
 COPY dashboard ./dashboard
-COPY run.py start.sh requirements.txt CHANGELOG.md ./
+COPY run.py launch.py start.sh requirements.txt CHANGELOG.md ./
 
-# The bot user owns /app so the dashboard's update button can replace the code in place.
-RUN useradd --create-home --uid 1000 bot && mkdir -p /app/state && chown -R bot /app
+# Dashboard updates go to /app/state/releases (the volume), never over these files.
+RUN useradd --create-home --uid 1000 bot && mkdir -p /app/state && chown bot /app/state
 USER bot
 
 EXPOSE 8080
