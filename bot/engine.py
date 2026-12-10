@@ -23,18 +23,24 @@ LIVE_STOP = ("NEW", "TRIGGERING")   # futures algo stop states that still protec
 
 
 class Engine:
-    def __init__(self, cfg: Settings, store: Store, ex: Binance, client_factory=None):
+    def __init__(self, cfg: Settings, store: Store, ex: Binance):
+        """One engine per area: cfg.market says whether it trades spot or futures."""
         self.cfg, self.st, self.ex = cfg, store, ex
-        self.client_factory = client_factory   # builds a spot or futures client for cfg (None in tests)
         settings.apply(cfg, store)
-        self._client_futures = cfg.futures
+        self._synced = False
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
 
     def symbols(self) -> list:
         """Coins chosen in the dashboard (saved in the database), else SYMBOLS from .env."""
-        return self.st.get("symbols") or self.cfg.symbols
+        s = self.st.get("symbols")
+        return self.cfg.symbols if s is None else s
+
+    def active(self) -> bool:
+        """Area switched on in the dashboard. Off = no new trades; open positions are still managed."""
+        a = self.st.get("active")
+        return True if a is None else bool(a)
 
     # --- account ------------------------------------------------------------
     def equity(self) -> tuple[float, float]:
@@ -373,16 +379,24 @@ class Engine:
             "candle_time": last["time"].timestamp(),
             "next_check": (last["time"] + 2 * candle_len).timestamp(),
             "labels": {"fast": f"EMA{p.fast}", "slow": f"EMA{p.slow}", "trend": f"EMA{p.trend}"},
+            "stop_atr": p.stop_atr, "min_notional": self._min_notional(symbol),
             "decision": decision or prev.get("decision"),
         }
         self.st.set("market", markets)
+
+    def _min_notional(self, symbol):
+        try:
+            return float(self.ex.filters(symbol)["min_notional"])
+        except Exception:
+            return None
 
     def explain_no_entry(self, last, can_enter) -> str:
         p = self.cfg.strategy
         gap = (last["ema_fast"] / last["ema_slow"] - 1) * 100
         trend_gap = (last["close"] / last["ema_trend"] - 1) * 100
         if self.signal_side(last) and not can_enter:
-            why = "Bot ist pausiert" if not self.st.get("enabled") else "Tageslimit erreicht"
+            why = ("Bereich ist ausgeschaltet" if not self.active() else
+                   "Bot ist pausiert" if not self.st.get("enabled") else "Tageslimit erreicht")
             return f"Signal, aber kein Einstieg: {why}."
         if last["close"] <= last["ema_trend"]:
             if not self.cfg.shorts:
@@ -402,32 +416,27 @@ class Engine:
 
     # --- main loop ----------------------------------------------------------
     def apply_settings(self):
-        """Pick up settings changed in the dashboard. Switching spot/futures swaps the Binance client."""
-        before = self.cfg.market
+        """Pick up settings changed in the dashboard (within one loop, no restart)."""
+        cap_before = self.cfg.max_capital
         settings.apply(self.cfg, self.st)
-        if self.cfg.futures == self._client_futures:
-            return
-        if self.st.positions():   # never switch markets with an open position (the dashboard blocks it too)
-            self.cfg.market = before
-            if not self.st.get("switch_blocked_logged"):
-                self.st.log("Markt-Umstellung verschoben: zuerst müssen alle Positionen geschlossen sein.", "warn")
-                self.st.set("switch_blocked_logged", True)
-            return
-        self.st.set("switch_blocked_logged", False)
-        if self.client_factory:
-            ex = self.client_factory(self.cfg)
-            ex.sync_time()
-            self.ex = ex
-        self._client_futures = self.cfg.futures
-        # a different wallet: start the risk baselines and the dashboard snapshots fresh
-        for key in ("account", "market", "peak_equity", "day", "day_start_equity"):
-            self.st.set(key, None)
-        what = f"Futures {self.cfg.leverage}x ({'Long+Short' if self.cfg.shorts else 'nur Long'})" \
-            if self.cfg.futures else "Spot (nur Long)"
-        self.st.log(f"Markt umgestellt auf {what}. Ab jetzt zählt das {'Futures' if self.cfg.futures else 'Spot'}-Wallet.")
+        if self.cfg.max_capital != cap_before:
+            # a new budget is not a gain or a loss: restart the daily and drawdown baselines
+            for key in ("peak_equity", "day", "day_start_equity"):
+                self.st.set(key, None)
+            self.st.log("Kapital für den Bot geändert: Tageslimit und Höchststand starten neu.")
+
+    def idle(self) -> bool:
+        """Area off and nothing open: no calls to Binance at all."""
+        return not self.active() and not self.st.positions() and not self.st.get("kill_requested")
 
     def step(self):
         self.apply_settings()
+        if self.idle():
+            self.st.set("heartbeat", time.time())
+            return
+        if not self._synced:
+            self.ex.sync_time()
+            self._synced = True
         if self.st.get("kill_requested"):
             self.st.set("kill_requested", False)
             self.kill()
@@ -435,8 +444,8 @@ class Engine:
         equity, free_quote = self.equity()
         self.st.add_equity(equity)
         self.st.set("last_equity", equity)
-        can_enter = self.risk_gate(equity)
-        selected = self.symbols()
+        can_enter = self.risk_gate(equity) and self.active()
+        selected = self.symbols() if self.active() else []
         # also keep managing open positions of coins that were removed from the list
         for symbol in dict.fromkeys(selected + list(self.st.positions())):
             p = self.st.positions().get(symbol)
@@ -497,19 +506,15 @@ class Engine:
         self.st.set("connection", {"ok": False, "last_ok": c.get("last_ok"), "error": msg[:300]})
 
     def run_forever(self):
-        while True:   # e.g. NAS booted before the network is up: keep retrying, don't die
-            try:
-                self.ex.sync_time()
-                break
-            except Exception as e:
-                self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
-                self.st.log(f"Binance noch nicht erreichbar ({type(e).__name__}), neuer Versuch in 60 s.", "warn")
-                time.sleep(60)
         from .version import __version__
-        market = f"Futures {self.cfg.leverage}x, {'Long+Short' if self.cfg.shorts else 'nur Long'}" \
-            if self.cfg.futures else "Spot, nur Long"
-        self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} ({market}) mit {', '.join(self.symbols())} auf {self.cfg.interval}-Kerzen.")
+        what = (f"Futures {self.cfg.leverage}x, {'Long+Short' if self.cfg.shorts else 'nur Long'}"
+                if self.cfg.futures else "Spot, nur Long")
+        coins = ", ".join(self.symbols()) or "keine Coins"
+        state = "" if self.active() else " Bereich ist ausgeschaltet (im Dashboard einschaltbar)."
+        self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} ({what}) mit {coins} "
+                    f"auf {self.cfg.interval}-Kerzen.{state}")
         while True:
+            pause = self.cfg.loop_seconds
             try:
                 with self.busy:
                     self.step()
@@ -517,8 +522,13 @@ class Engine:
                 self.st.log(f"Binance-Fehler: {e}", "error")
                 self._conn_error(str(e))
                 if "-1021" in str(e):
-                    self.ex.sync_time()
+                    self._synced = False
             except Exception as e:
-                self.st.log("Unerwarteter Fehler: " + traceback.format_exc(limit=3), "error")
-                self._conn_error(f"{type(e).__name__}: {e}")
-            time.sleep(self.cfg.loop_seconds)
+                if not self._synced:   # e.g. NAS booted before the network is up: keep retrying
+                    self._conn_error(f"Cannot reach Binance: {type(e).__name__}")
+                    self.st.log(f"Binance noch nicht erreichbar ({type(e).__name__}), neuer Versuch in 60 s.", "warn")
+                    pause = 60
+                else:
+                    self.st.log("Unerwarteter Fehler: " + traceback.format_exc(limit=3), "error")
+                    self._conn_error(f"{type(e).__name__}: {e}")
+            time.sleep(pause)

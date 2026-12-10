@@ -183,7 +183,114 @@
   input { font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); width: 100%; }
   .err-text { color: var(--critical); font-size: 13px; min-height: 18px; margin-top: 8px; }
 
-  @media (max-width: 900px) { .grid2, .hero, .coins { grid-template-columns: 1fr; } }
+  /* navigation */
+  nav.tabsnav { position: sticky; top: 59px; z-index: 4; display: flex; gap: 4px; padding: 8px 24px; max-width: 1240px; margin: 0 auto;
+                background: rgba(13,15,20,.75); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+  nav.tabsnav a { display: inline-flex; align-items: center; gap: 7px; padding: 9px 14px; border-radius: 11px; color: var(--text-secondary);
+                  text-decoration: none; font-size: 14px; font-weight: 600; position: relative; }
+  nav.tabsnav a:hover { background: var(--surface-2); color: var(--text-primary); }
+  nav.tabsnav a.on { background: var(--surface-2); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
+  nav.tabsnav a .ic { font-size: 16px; }
+  nav.tabsnav a .badge { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: none; }
+  .page { display: none; gap: 18px; } .page.on { display: grid; }
+  .pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 2px 2px -4px; }
+  .pagehead h1 { font-size: 24px; margin: 0; letter-spacing: -.3px; }
+  .pagehead p { margin: 4px 0 0; color: var(--text-secondary); font-size: 14px; max-width: 760px; line-height: 1.5; }
+  .linkbtn { background: none; border: 0; color: #8cc0ff; padding: 0; font-weight: 600; font-size: 13px; cursor: pointer; }
+  .linkbtn:hover { background: none; text-decoration: underline; }
+
+  /* overview coin rows */
+  .orow { display: grid; grid-template-columns: 110px 1fr auto; gap: 12px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--hair); font-size: 14px; }
+  .orow:last-child { border-bottom: 0; }
+  .orow .px { font-weight: 650; font-variant-numeric: tabular-nums; }
+  .orow .txt { color: var(--text-secondary); line-height: 1.4; }
+  .orow .txt b { color: var(--text-primary); font-weight: 600; }
+  .tag { font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .tag.wait { background: rgba(51,140,237,.14); color: #8cc0ff; } .tag.hold { background: var(--good-bg); color: var(--good); }
+  .tag.short { background: var(--critical-bg); color: var(--critical); } .tag.off { background: var(--warning-bg); color: var(--warning); }
+
+  /* settings */
+  .sgroup { display: grid; grid-template-columns: 300px 1fr; gap: 22px; }
+  .sgroup + .sgroup { border-top: 1px solid var(--hair); padding-top: 20px; margin-top: 20px; }
+  .sgroup .gl h3 { margin: 0 0 6px; font-size: 16px; } .sgroup .gl p { margin: 0; color: var(--text-secondary); font-size: 13px; line-height: 1.55; }
+  .field { background: var(--surface-2); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
+  .field:last-child { margin-bottom: 0; }
+  .field .top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .field .top b { font-size: 15px; }
+  .field .ctl { display: flex; align-items: center; gap: 8px; }
+  .field .ctl input[type=number] { width: 120px; font-size: 16px; padding: 9px 11px; text-align: right; }
+  .field .ctl select { font: inherit; font-size: 16px; padding: 9px 11px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-3); color: var(--text-primary); }
+  .field .ctl span { color: var(--text-secondary); font-size: 14px; min-width: 34px; }
+  .field .ctl input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--series-1); }
+  .field .what { font-size: 13px; color: var(--text-secondary); line-height: 1.55; margin-top: 8px; }
+  .field .ex { font-size: 13px; line-height: 1.5; margin-top: 8px; padding: 8px 10px; border-radius: 9px; background: rgba(51,140,237,.10); color: #b9d8ff; }
+  .field .envv { font-size: 12px; color: var(--warning); margin-left: 6px; font-weight: 400; }
+  .field input[type=range] { width: 100%; accent-color: var(--series-1); margin-top: 10px; padding: 0; background: none; border: 0; }
+  .mcards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .mcard { text-align: left; background: var(--surface-2); border: 2px solid transparent; border-radius: 14px; padding: 14px; font-weight: 400; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+  .mcard b { display: block; font-size: 16px; color: var(--text-primary); margin-bottom: 4px; }
+  .mcard.on { border-color: var(--series-1); background: rgba(51,140,237,.10); }
+  .mcard:disabled { opacity: .5; }
+  .preview { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+  .pv { background: var(--surface-2); border-radius: 14px; padding: 14px; font-size: 13px; }
+  .pv .head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .pv dl { display: grid; grid-template-columns: 1fr auto; gap: 5px 10px; margin: 0; }
+  .pv dt { color: var(--text-secondary); } .pv dd { margin: 0; text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .pv .verdict { margin-top: 10px; padding: 8px 10px; border-radius: 9px; font-weight: 600; line-height: 1.45; }
+  .pv .verdict.ok { background: var(--good-bg); color: var(--good); } .pv .verdict.no { background: var(--critical-bg); color: #ff9b9b; }
+  .pv .verdict small { display: block; font-weight: 400; color: var(--text-secondary); margin-top: 3px; }
+  .savebar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(18px + env(safe-area-inset-bottom)); z-index: 15; display: none;
+             align-items: center; gap: 12px; background: var(--surface-3); border: 1px solid var(--border); border-radius: 14px; padding: 10px 12px 10px 16px;
+             box-shadow: 0 12px 40px rgba(0,0,0,.5); font-size: 14px; max-width: calc(100% - 24px); }
+  .savebar.on { display: flex; }
+
+  /* bot page */
+  .sgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .sbox { background: var(--surface-2); border-radius: 12px; padding: 12px 14px; }
+  .sbox .l { font-size: 12px; color: var(--text-secondary); } .sbox .v { font-size: 16px; font-weight: 650; margin-top: 4px; }
+  .sbox .s { font-size: 12px; color: var(--text-muted); margin-top: 3px; line-height: 1.4; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters button { font-size: 12px; padding: 6px 11px; border-radius: 99px; }
+  .filters button.on { background: var(--series-1); border-color: var(--series-1); color: #fff; }
+  .events.tall { max-height: 560px; }
+  .areas { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  .acard .ahead { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+  .acard h3 { margin: 0; font-size: 17px; display: flex; align-items: center; gap: 8px; }
+  .acard .sub { font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
+  .acard.offc { background: linear-gradient(var(--surface-1), var(--surface-1)); opacity: .8; }
+  .acard .nums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 4px; }
+  .acard .nums .v { font-size: 18px; font-weight: 650; margin-top: 3px; }
+  .acard .nums .l { font-size: 12px; color: var(--text-secondary); }
+  .acard .lims { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; font-size: 12px; color: var(--text-secondary); }
+  .mtag { font-size: 10.5px; font-weight: 700; padding: 2px 6px; border-radius: 5px; letter-spacing: .3px; background: rgba(51,140,237,.14); color: #8cc0ff; margin-left: 6px; vertical-align: 1px; white-space: nowrap; }
+  .mtag.futures { background: rgba(180,140,255,.15); color: #c9b0ff; }
+  .onoff { font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 20px; }
+  .onoff.on { background: var(--good-bg); color: var(--good); } .onoff.off { background: var(--surface-3); color: var(--text-secondary); }
+  .areaseg { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .areaseg button { text-align: left; padding: 14px 16px; border-radius: 14px; background: var(--surface-1); border: 2px solid var(--border); font-weight: 400; color: var(--text-secondary); font-size: 13px; line-height: 1.45; }
+  .areaseg button b { display: flex; align-items: center; gap: 8px; font-size: 17px; color: var(--text-primary); margin-bottom: 3px; }
+  .areaseg button.on { border-color: var(--series-1); background: rgba(51,140,237,.10); }
+  .switchrow { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .switchrow p { margin: 4px 0 0; color: var(--text-secondary); font-size: 13.5px; line-height: 1.55; max-width: 640px; }
+  .sw { position: relative; width: 56px; height: 32px; border-radius: 20px; background: var(--surface-3); border: 0; padding: 0; flex: none; transition: background .15s; }
+  .sw::after { content: ""; position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: left .15s; }
+  .sw.on { background: var(--good); } .sw.on::after { left: 28px; }
+  .grouph { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; font-size: 15px; font-weight: 650; }
+  .grouph + .coins { margin-bottom: 22px; }
+
+  @media (max-width: 900px) { .grid2, .hero, .coins, .sgroup, .areas { grid-template-columns: 1fr; } .sgroup { gap: 12px; } }
+  @media (max-width: 700px) {
+    nav.tabsnav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; max-width: none; justify-content: space-around; gap: 0;
+                  padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: rgba(13,15,20,.92); z-index: 10; }
+    nav.tabsnav a { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; flex: 1; justify-content: center; }
+    nav.tabsnav a.on { box-shadow: none; background: transparent; color: #8cc0ff; }
+    nav.tabsnav a .ic { font-size: 20px; }
+    main { padding-bottom: calc(90px + env(safe-area-inset-bottom)) !important; }
+    .savebar { bottom: calc(76px + env(safe-area-inset-bottom)); }
+    .mcards { grid-template-columns: 1fr; }
+    .acard .nums .v { font-size: 16px; }
+    .orow { grid-template-columns: 1fr auto; } .orow .txt { grid-column: 1 / -1; order: 3; }
+  }
   @media (max-width: 600px) {
     header { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; gap: 8px; }
     .brand span.t { display: none; }
@@ -203,23 +310,33 @@
   <div class="brand"><img src="/favicon.svg" alt=""><span class="t">Trading Bot</span><span class="vtag" id="vtag"></span></div>
   <span id="mode" class="pill">…</span>
   <span class="pill"><span id="dot" class="dot"></span><span id="statusText">verbinde…</span></span>
-  <a href="#updateCard" id="updBadge" class="pill upd" style="display:none">⬆ Update</a>
+  <a href="#einstellungen" id="updBadge" class="pill upd" style="display:none">⬆ Update</a>
   <div class="spacer"></div>
   <button id="toggle">…</button>
   <button id="kill" class="danger" title="Bot ausschalten und alle Positionen des Bots verkaufen">Notstopp</button>
 </header>
 
+<nav class="tabsnav" id="nav">
+  <a href="#uebersicht" data-p="uebersicht"><span class="ic">🏠</span>Übersicht</a>
+  <a href="#maerkte" data-p="maerkte"><span class="ic">📈</span>Märkte</a>
+  <a href="#wallet" data-p="wallet"><span class="ic">👛</span>Wallet</a>
+  <a href="#einstellungen" data-p="einstellungen"><span class="ic">⚙️</span>Einstellungen<i class="badge" id="navUpd"></i></a>
+  <a href="#bot" data-p="bot"><span class="ic">🛠</span>Bot &amp; Log</a>
+</nav>
+
 <main>
+<!-- ============ ÜBERSICHT ============ -->
+<div class="page" id="p-uebersicht">
   <section class="hero">
     <div class="card">
-      <h2>Kontostand Bot <small id="symbols"></small></h2>
+      <h2>Kontostand Bot <small>Spot + Futures zusammen</small></h2>
       <div class="big num" id="equity">–</div>
-      <div class="deltas"><div class="delta num" id="day">Heute –</div><div class="delta num" id="total">Gesamt –</div></div>
+      <div class="deltas"><div class="delta num" id="day" title="Veränderung seit Mitternacht UTC (01:00 Schweizer Zeit)">Heute –</div><div class="delta num" id="total" title="Gewinn aller Trades des Bots, inkl. offene Positionen. Ein- und Auszahlungen zählen nicht.">Gesamt –</div></div>
       <div class="minis">
         <div class="mini"><div class="l">Abgeschlossene Trades</div><div class="v num" id="ntrades">–</div><div class="s" id="winrate"></div></div>
         <div class="mini"><div class="l">Realisierter Gewinn</div><div class="v num" id="realized">–</div><div class="s">nach Gebühren</div></div>
-        <div class="mini"><div class="l">Verlust heute</div><div class="v num" id="dayLoss">–</div><div class="bar"><i id="dayBar" style="width:0"></i></div><div class="s" id="dayLimit"></div></div>
-        <div class="mini"><div class="l">Unter Höchststand</div><div class="v num" id="dd">–</div><div class="bar"><i id="ddBar" style="width:0"></i></div><div class="s" id="ddLimit"></div></div>
+        <div class="mini"><div class="l">Offene Positionen</div><div class="v num" id="nOpen">–</div><div class="s" id="openPnl"></div></div>
+        <div class="mini"><div class="l">Aktive Bereiche</div><div class="v" id="nAreas">–</div><div class="s" id="areasTxt"></div></div>
       </div>
     </div>
     <div class="card">
@@ -228,15 +345,47 @@
     </div>
   </section>
 
+  <section class="areas" id="areasOv"></section>
+
   <section class="card">
-    <h2>Was macht der Bot gerade? <small id="lastBeat"></small></h2>
-    <div class="howto">Der Bot überwacht alle 30 Sekunden Kurse und Stop-Loss. <b>Kaufen oder verkaufen entscheidet er nur, wenn eine 4-Stunden-Kerze schliesst</b>
-      (<span id="checkTimes">01:00, 05:00, 09:00, 13:00, 17:00, 21:00</span> Uhr). <span id="howtoTrend">Er kauft nur bei einem frischen Aufwärtstrend.</span> Tage ohne Trade sind deshalb normal und kein Fehler.</div>
-    <div class="coins" id="signals"></div>
+    <h2>Deine Coins auf einen Blick <small><button class="linkbtn" data-go="maerkte">Details in Märkte →</button></small></h2>
+    <div id="ovCoins"><div class=empty>Lädt…</div></div>
   </section>
 
   <section class="card">
-    <h2>Coins verwalten <small>womit der Bot handeln darf</small></h2>
+    <h2>Offene Positionen</h2>
+    <div id="positions" class="scroll"></div>
+  </section>
+
+  <section class="card"><h2>Letzte Trades <small><button class="linkbtn" data-go="bot">Alle Trades →</button></small></h2><div id="tradesRecent" class="scroll"></div></section>
+</div>
+
+<!-- ============ MÄRKTE ============ -->
+<div class="page" id="p-maerkte">
+  <div class="pagehead"><div><h1>Märkte</h1><p>Live-Kurse und Signale deiner Coins, getrennt nach Spot und Futures: was der Bot bei jedem Coin gerade sieht, worauf er wartet und wann er das nächste Mal entscheidet. Coins änderst du unter <button class=linkbtn data-go="einstellungen">Einstellungen</button>.</p></div><small class="coinmsg" id="lastBeat"></small></div>
+  <section class="card">
+    <div class="howto" style="margin-bottom:14px">Der Bot überwacht alle 30 Sekunden Kurse und Stop-Loss. <b>Einsteigen oder aussteigen entscheidet er nur, wenn eine 4-Stunden-Kerze schliesst</b>
+      (<span id="checkTimes">01:00, 05:00, 09:00, 13:00, 17:00, 21:00</span> Uhr). Er steigt nur bei einem frischen Trend ein: im Spot kauft er im Aufwärtstrend, im Futures-Bereich geht er Long im Aufwärtstrend und, wenn erlaubt, Short im Abwärtstrend. Tage ohne Trade sind deshalb normal und kein Fehler.</div>
+    <div id="signals"></div>
+  </section>
+
+</div>
+
+<!-- ============ WALLET ============ -->
+<div class="page" id="p-wallet">
+  <div class="pagehead"><div><h1>Wallet</h1><p>Was in deinem Spot- und deinem Futures-Wallet liegt und wie viel davon der Bot pro Bereich verwenden darf.</p></div></div>
+  <div id="wallets" class="grid2"></div>
+  <div class="infobox" style="margin:0">Spot und Futures sind bei Binance zwei getrennte Wallets. Geld verschiebst du in der Binance-App mit <b>Übertragen</b> (Spot ↔ USDⓈ-M-Futures). Wie viel der Bot in jedem Bereich nutzen darf, stellst du unter <button class=linkbtn data-go="einstellungen">Einstellungen → Kapital</button> ein.</div>
+</div>
+
+<!-- ============ EINSTELLUNGEN ============ -->
+<div class="page" id="p-einstellungen">
+  <div class="pagehead"><div><h1>Einstellungen</h1><p>Spot und Futures laufen als zwei getrennte Bereiche, jeder mit eigenen Coins, eigenem Kapital und eigenen Regeln. Wähle oben den Bereich. Jede Einstellung ist erklärt, mit Beispielen für dein Konto. Änderungen gelten ab der nächsten Prüfung (spätestens 30 Sekunden), ohne Neustart.</p></div></div>
+  <div class="areaseg" id="areaSeg"></div>
+  <section class="card" id="areaCard"></section>
+  <section class="card">
+    <h2>Coins <small id="coinsSub">womit der Bot in diesem Bereich handelt</small></h2>
+    <div class="what" id="coinsWhat" style="font-size:13px;color:var(--text-secondary);margin:-4px 0 12px;line-height:1.5"></div>
     <div class="chipsel" id="coinChips"></div>
     <form class="addcoin" id="addCoin" autocomplete="off">
       <input id="coinInput" list="pairList" placeholder="Coin hinzufügen, z. B. SOL oder SHIB">
@@ -246,37 +395,35 @@
     <div id="coinWarn"></div>
     <div class="row" style="justify-content:flex-start;margin-top:10px"><button class="primary" id="saveCoins" disabled>Speichern</button><span id="coinMsg" class="coinmsg"></span></div>
   </section>
-
+  <section class="card" id="setCard">
+    <div id="setBody"><div class=empty>Lädt…</div></div>
+  </section>
   <section class="card">
-    <h2>Einstellungen <small>gelten ab der nächsten Prüfung, ohne Neustart</small></h2>
-    <div class="row" style="justify-content:flex-start;gap:14px;flex-wrap:wrap">
-      <div class="seg" id="mktSeg"><button data-m="spot">Spot · nur Long</button><button data-m="futures">Futures · Long + Short</button></div>
-      <span id="mktNote" class="coinmsg"></span>
-    </div>
-    <div class="sets" id="sets"></div>
-    <div id="setWarn"></div>
-    <div class="row" style="justify-content:flex-start;margin-top:10px;gap:8px;flex-wrap:wrap">
-      <button class="primary" id="saveSets" disabled>Speichern</button><button id="resetSets">Werte aus .env</button><span id="setMsg" class="coinmsg"></span>
-    </div>
+    <h2>So sähe der nächste Trade aus <small>mit den Werten oben, live gerechnet</small></h2>
+    <div class="infobox" style="margin:0 0 12px">Der Bot steigt nur bei einem Signal ein. Diese Vorschau zeigt, wie gross eine Position <b>jetzt</b> wäre und ob Binance sie annimmt. Der Stop-Loss-Abstand ergibt sich aus der aktuellen Schwankung des Coins (2,5 × ATR).</div>
+    <div class="preview" id="preview"></div>
   </section>
-
-  <section class="grid2">
-    <div class="card"><h2>Binance-Konto <small id="acctUpdated"></small></h2><div id="account"></div></div>
-    <div class="card"><h2>Aktivität <small>jede Prüfung und jeder Trade</small></h2><div class="events" id="events"></div></div>
-  </section>
-
-  <section class="card">
-    <h2>Offene Positionen</h2>
-    <div id="positions" class="scroll"></div>
-  </section>
-
   <section class="card" id="updateCard">
     <h2>Software-Update <small id="updChecked"></small></h2>
     <div id="update"><div class=empty>Prüfe…</div></div>
   </section>
+</div>
 
-  <section class="card"><h2>Trades</h2><div id="trades" class="scroll" style="max-height:340px;overflow:auto"></div></section>
+<!-- ============ BOT & LOG ============ -->
+<div class="page" id="p-bot">
+  <div class="pagehead"><div><h1>Bot &amp; Log</h1><p>Technischer Zustand des Bots, jede Entscheidung und jeder Trade. Hier schaust du nach, wenn etwas nicht wie erwartet läuft.</p></div></div>
+  <section class="card"><h2>Zustand</h2><div class="sgrid" id="botStatus"></div>
+    <div class="infobox"><b>Pausieren</b> stoppt neue Einstiege; offene Positionen behalten ihren Stop-Loss bei Binance. <b>Notstopp</b> pausiert und schliesst sofort alle Positionen des Bots zum Marktpreis.</div></section>
+  <section class="card">
+    <h2>Aktivität <small>neueste zuerst</small></h2>
+    <div class="filters" id="evFilter"><button data-f="all" class="on">Alle</button><button data-f="trade">Trades &amp; Orders</button><button data-f="problem">Warnungen &amp; Fehler</button><button data-f="check">4h-Prüfungen</button><button data-f="settings">Einstellungen</button></div>
+    <div class="events tall" id="events"></div>
+  </section>
+  <section class="card"><h2>Alle Trades</h2><div id="trades" class="scroll" style="max-height:480px;overflow:auto"></div></section>
+</div>
 </main>
+
+<div class="savebar" id="saveBar"><span id="saveBarText">Ungespeicherte Änderungen</span><button id="discardSets">Verwerfen</button><button class="primary" id="saveSets">Speichern</button></div>
 
 <div class="modal" id="killModal"><div class="box">
   <h3>Alles verkaufen und stoppen?</h3>
@@ -311,7 +458,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const LOC = "de-CH";
-let state = null, eqRows = [], rangeH = 0;
+let state = null, eqRows = [], rangeH = 0, lastTrades = [], lastEvents = [], evFilter = "all";
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
@@ -325,22 +472,25 @@ const dt = (ts, opt) => new Date(ts * 1000).toLocaleString(LOC, opt || { day: "n
 const ago = ts => { if (!ts) return "nie"; const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? `vor ${s} s` : s < 5400 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; };
 const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const COIN_COLORS = { BTC: "#f7931a", ETH: "#8c9eff", SOL: "#14f195", BNB: "#f3ba2f", XRP: "#c9d1d9", ADA: "#5b8def", DOGE: "#c2a633", LINK: "#4a7dff", USDT: "#26a17b", USDC: "#2775ca" };
+const MK = ["spot", "futures"], MNAME = { spot: "Spot", futures: "Futures" };
+let curM = null;
+const mtag = m => m ? `<span class="mtag ${m}">${MNAME[m].toUpperCase()}</span>` : "";
+const short = sym => sym.replace(/USDT$/, "");
+const onoff = on => `<span class="onoff ${on ? "on" : "off"}">${on ? "AN" : "AUS"}</span>`;
+function view(s, m) { return { ...s.markets[m], version: s.version, mode: s.mode, interval: s.interval, quote_asset: s.quote_asset }; }
+const V = () => view(state, curM);
 const coin = sym => { const a = sym.length > 5 ? sym.replace(/(USDT|USDC)$/, "") : sym; return `<span class="coin"><i style="background:${COIN_COLORS[a] || "#98a1b3"}">${esc(a.slice(0, 1))}</i>${esc(a)}</span>`; };
 
 async function refresh() {
   try {
-    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity"), api("/api/trades"), api("/api/events")]);
+    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity"), api("/api/trades"), api("/api/events?limit=300")]);
     state = s; eqRows = eq;
     $("vtag").textContent = s.version ? "v" + s.version : "";
     const q = s.quote_asset || "USDT";
     const narrow = innerWidth < 600;
     $("mode").textContent = s.mode === "live" ? (narrow ? "LIVE" : "LIVE · echtes Geld") : s.mode.toUpperCase() + (narrow ? "" : " · Spielgeld");
     $("mode").className = "pill " + (s.mode === "live" ? "live" : "demo");
-    const fut = s.market_type === "futures";
-    $("symbols").textContent = s.symbols.map(x => x.replace(/USDT$/, "")).join(" · ") + " · " + s.interval +
-      (fut ? ` · Futures ${s.leverage}x${s.shorts ? " Long+Short" : ""}` : "");
-    $("howtoTrend").textContent = fut && s.shorts ? "Er steigt nur bei einem frischen Trend ein: Long im Aufwärtstrend, Short im Abwärtstrend."
-      : "Er kauft nur bei einem frischen Aufwärtstrend.";
+    if (!curM || !s.markets[curM]) curM = MK.find(m => s.markets[m] && s.markets[m].active) || "spot";
     const stale = s.heartbeat_age == null || s.heartbeat_age > 180;
     let text, dot;
     if (stale) { text = "Bot läuft nicht"; dot = "off"; }
@@ -358,40 +508,40 @@ async function refresh() {
     $("ntrades").textContent = s.closed_trades;
     $("winrate").textContent = s.win_rate == null ? "noch keine" : `${s.win_rate.toFixed(0)}% mit Gewinn`;
     $("realized").textContent = signed(s.realized_pnl); $("realized").className = "v num " + cls(s.realized_pnl);
-    const dl = Math.max(0, -dayPct), dlim = s.limits.max_daily_loss_pct * 100;
-    $("dayLoss").textContent = dl.toFixed(2) + "%"; $("dayBar").style.width = Math.min(100, dl / dlim * 100) + "%";
-    $("dayLimit").textContent = `Pause ab −${dlim}%`;
-    const dd = s.peak_equity ? Math.max(0, (1 - s.equity / s.peak_equity) * 100) : 0, ddlim = s.limits.max_drawdown_pct * 100;
-    $("dd").textContent = (dd ? "−" : "") + dd.toFixed(2) + "%"; $("ddBar").style.width = Math.min(100, dd / ddlim * 100) + "%";
-    $("ddLimit").textContent = `Bot stoppt ab −${ddlim}%`;
-
-    renderAccount(s); renderSignals(s); renderCoins(s); renderSettings(s);
+    $("nOpen").textContent = s.positions.length;
+    $("openPnl").innerHTML = s.positions.length ? `<span class="${cls(s.open_pnl)}">${signed(s.open_pnl)} ${q}</span> offen` : "keine";
+    const on = MK.filter(m => s.markets[m] && s.markets[m].active);
+    $("nAreas").textContent = on.map(m => MNAME[m]).join(" + ") || "keiner";
+    $("areasTxt").textContent = on.length ? "ein-/ausschalten unter Einstellungen" : "unter Einstellungen einschalten";
+    renderAreasOv(s); renderSignalsAll(s); renderWallets(s); renderAreaSeg(s); renderAreaCard(s); renderCoins(V()); renderSettings(V());
 
     $("positions").innerHTML = s.positions.length ? `<table class=num><tr><th>Coin</th><th class="r hide-sm">Menge</th><th class="r hide-sm">Einstieg</th><th class=r>Kurs</th><th class=r>Stop-Loss</th><th class="r hide-sm">Wert</th><th class=r>Gewinn</th></tr>` +
-      s.positions.map(p => `<tr><td>${coin(p.symbol)}${fut ? ` <span class="side ${p.side === "short" ? "SELL" : "BUY"}">${p.side === "short" ? "SHORT" : "LONG"}</span>` : ""}</td><td class="r hide-sm">${fmt(p.qty, 5)}</td><td class="r hide-sm">${fmt(p.entry)}</td><td class=r>${fmt(p.price)}</td><td class=r>${fmt(p.stop)}</td><td class="r hide-sm">${fmt(p.value)}</td><td class="r ${cls(p.upnl)}">${signed(p.upnl)}<br><small>${p.upnl_pct.toFixed(2)}%</small></td></tr>`).join("") + `</table>`
-      : `<div class=empty>Keine offenen Positionen. Der Bot wartet auf ein ${fut ? "Signal" : "Kaufsignal"} auf einer abgeschlossenen ${s.interval}-Kerze.</div>`;
+      s.positions.map(p => `<tr><td>${coin(p.symbol)}${mtag(p.market)}${p.market === "futures" ? ` <span class="side ${p.side === "short" ? "SELL" : "BUY"}">${p.side === "short" ? "SHORT" : "LONG"}</span>` : ""}</td><td class="r hide-sm">${fmt(p.qty, 5)}</td><td class="r hide-sm">${fmt(p.entry)}</td><td class=r>${fmt(p.price)}</td><td class=r>${fmt(p.stop)}</td><td class="r hide-sm">${fmt(p.value)}</td><td class="r ${cls(p.upnl)}">${signed(p.upnl)}<br><small>${p.upnl_pct.toFixed(2)}%</small></td></tr>`).join("") + `</table>`
+      : `<div class=empty>Keine offenen Positionen. Der Bot wartet auf ein Signal auf einer abgeschlossenen ${s.interval}-Kerze.</div>`;
 
-    $("trades").innerHTML = trades.length ? `<table class=num><tr><th>Zeit</th><th>Coin</th><th></th><th class="r hide-sm">Kurs</th><th class=r>Gewinn</th><th class=hide-sm>Grund</th></tr>` +
-      trades.map(x => `<tr><td>${dt(x.ts)}</td><td>${coin(x.symbol)}</td><td><span class="side ${x.side}">${!fut ? (x.side === "BUY" ? "KAUF" : "VERKAUF") : x.pnl == null ? (x.side === "BUY" ? "LONG AUF" : "SHORT AUF") : (x.side === "SELL" ? "LONG ZU" : "SHORT ZU")}</span></td><td class="r hide-sm">${fmt(x.price)}</td><td class="r ${cls(x.pnl)}">${x.pnl == null ? "" : signed(x.pnl)}</td><td class=hide-sm>${{ entry: fut ? "Long-Signal" : "Kaufsignal", short: "Short-Signal", signal: "Trendende", stop: "Stop-Loss", kill: "Notstopp", no_stop: "Stop abgelehnt", end: "Ende" }[x.reason] || esc(x.reason)}</td></tr>`).join("") + `</table>`
-      : `<div class=empty>Noch keine Trades.</div>`;
-
-    const icon = { check: "🔎", warn: "⚠️", error: "⛔", info: "•" };
-    $("events").innerHTML = events.map(e => `<div class="${e.level}"><time>${dt(e.ts)}</time><span>${icon[e.level] || "•"} ${esc(e.msg)}</span></div>`).join("") || `<div class=empty>Noch keine Ereignisse.</div>`;
+    lastTrades = trades; lastEvents = events;
+    const tradeTable = list => list.length ? `<table class=num><tr><th>Zeit</th><th>Coin</th><th></th><th class="r hide-sm">Kurs</th><th class=r>Gewinn</th><th class=hide-sm>Grund</th></tr>` +
+      list.map(x => { const fut = x.market === "futures"; return `<tr><td>${dt(x.ts)}</td><td>${coin(x.symbol)}${mtag(x.market)}</td><td><span class="side ${x.side}">${!fut ? (x.side === "BUY" ? "KAUF" : "VERKAUF") : x.pnl == null ? (x.side === "BUY" ? "LONG AUF" : "SHORT AUF") : (x.side === "SELL" ? "LONG ZU" : "SHORT ZU")}</span></td><td class="r hide-sm">${fmt(x.price)}</td><td class="r ${cls(x.pnl)}">${x.pnl == null ? "" : signed(x.pnl)}</td><td class=hide-sm>${{ entry: fut ? "Long-Signal" : "Kaufsignal", short: "Short-Signal", signal: "Trendende", stop: "Stop-Loss", kill: "Notstopp", no_stop: "Stop abgelehnt", end: "Ende" }[x.reason] || esc(x.reason)}</td></tr>`; }).join("") + `</table>`
+      : `<div class=empty>Noch keine Trades. Der erste kommt beim ersten Signal, das alle Bedingungen erfüllt.</div>`;
+    $("trades").innerHTML = tradeTable(trades);
+    $("tradesRecent").innerHTML = tradeTable(trades.slice(0, 5));
+    renderEvents(); renderOverviewCoins(s); renderBot(s);
+    $("navUpd").style.display = $("updBadge").style.display === "none" ? "none" : "block";
     drawChart();
   } catch (e) {
     if (e.message !== "auth") { $("statusText").textContent = "Bot nicht erreichbar"; $("dot").className = "dot off"; }
   }
 }
 
-function renderAccount(s) {
+function accountHtml(s) {
   const c = s.connection, a = s.account, q = s.quote_asset || "USDT";
   let h = "";
+  if (!a && !s.in_use) return `<div class=empty>Bereich ausgeschaltet: der Bot fragt dieses Wallet nicht ab. Einschalten unter <button class=linkbtn data-go="einstellungen" data-am="${s.market_type}">Einstellungen → ${MNAME[s.market_type]}</button>.</div>`;
   if (!c) h += `<div class="conn wait">⏳ Warte auf den ersten Kontakt mit Binance…</div>`;
   else if (c.ok) h += `<div class="conn ok">✓ <div>Mit Binance verbunden<small>letzter Kontakt ${ago(c.last_ok)}${a ? " · Antwortzeit " + a.latency_ms + " ms" : ""}</small></div></div>`;
   else h += `<div class="conn err">✕ <div>Problem mit Binance<small>${esc(c.error)} · zuletzt ok ${ago(c.last_ok)}</small></div></div>`;
   const fut = s.market_type === "futures", wname = fut ? "Futures-Wallet" : "Spot-Wallet";
   if (a) {
-    $("acctUpdated").textContent = "aktualisiert " + ago(a.updated);
     h += `<dl class="kv num"><dt>Wert ${wname}${fut ? " (inkl. offene Gewinne)" : ""}</dt><dd>≈ ${fmt(a.total_value)} ${q}</dd>
       <dt>Freie ${q}</dt><dd>${fmt(a.free_quote)} ${q}</dd>
       <dt>Bot darf nutzen</dt><dd>${s.max_capital > 0 ? "bis " + fmt(s.max_capital) + " " + q : "alle freien " + q}</dd>
@@ -407,26 +557,40 @@ function renderAccount(s) {
       a.balances.map(b => `<tr><td>${coin(b.asset)}</td><td class=r>${fmt(b.free, b.free < 1 ? 6 : 2)}</td><td class="r hide-sm">${b.locked ? fmt(b.locked, 6) : ""}</td><td class=r>${b.value == null ? "–" : fmt(b.value)}</td></tr>`).join("") + `</table>`
       : `<div class=empty>Das ${wname} ist leer.</div>`;
   }
-  $("account").innerHTML = h;
+  return h;
+}
+function renderWallets(s) {
+  $("wallets").innerHTML = MK.filter(m => s.markets[m]).map(m => {
+    const v = view(s, m), a = v.account;
+    return `<div class=card><h2>${MNAME[m]}-Wallet ${onoff(v.active)} <small>${a ? "aktualisiert " + ago(a.updated) : ""}</small></h2>${accountHtml(v)}
+      ${v.in_use ? `<h2 style="margin-top:18px">Was der Bot davon nutzt</h2>${budgetHtml(v)}` : ""}</div>`;
+  }).join("");
 }
 
 const dur = sec => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), x = sec % 60;
   return h ? `${h} Std ${m} min` : m ? `${m} min ${x} s` : `${x} s`; };
 const pct = v => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(1) + "%";
 
-function renderSignals(s) {
-  const entries = Object.entries(s.market || {}).filter(([sym, m]) => s.symbols.includes(sym) || m.in_position);
-  if (!entries.length) { $("signals").innerHTML = `<div class=empty>Warte auf die ersten Kerzen…</div>`; return; }
-  const q = s.quote_asset || "USDT", free = s.account ? s.account.free_quote : null;
-  const fut = s.market_type === "futures", need = fut ? Math.ceil(21 / s.leverage) : 6;
-  const active = s.enabled && !s.paused_reason, stale = s.heartbeat_age == null || s.heartbeat_age > 180;
+function renderSignalsAll(s) {
+  const stale = s.heartbeat_age == null || s.heartbeat_age > 180;
   $("lastBeat").textContent = stale ? "Bot meldet sich nicht" : "letzte Überwachung " + ago(Date.now() / 1000 - s.heartbeat_age);
+  const used = MK.filter(m => s.markets[m] && s.markets[m].in_use);
+  $("signals").innerHTML = used.map(m => `<div class=grouph>${MNAME[m]} ${onoff(s.markets[m].active)}${m === "futures" ? `<small style="font-weight:400;color:var(--text-secondary)">${s.markets[m].leverage}x · ${s.markets[m].shorts ? "Long + Short" : "nur Long"}</small>` : `<small style="font-weight:400;color:var(--text-secondary)">nur Long</small>`}</div><div class=coins>${renderSignals(view(s, m))}</div>`).join("")
+    || `<div class=empty>Beide Bereiche sind ausgeschaltet. Unter <button class=linkbtn data-go="einstellungen">Einstellungen</button> einschalten.</div>`;
+}
+function renderSignals(s) {
+  const entries = Object.entries(s.market || {}).filter(([sym, m]) => (s.active && s.symbols.includes(sym)) || m.in_position);
+  if (!entries.length) return `<div class=empty>${s.symbols.length ? "Warte auf die ersten Kerzen…" : "Keine Coins ausgewählt."}</div>`;
+  const q = s.quote_asset || "USDT", free = s.account ? s.account.free_quote : null;
+  const fut = s.market_type === "futures";
+  const needOf = m => fut ? Math.ceil((m.min_notional || 20) * 1.05 / s.leverage) : Math.ceil((m.min_notional || 5) * 1.1);
+  const active = s.enabled && !s.paused_reason && s.active;
   const first = entries[0][1];
   if (first.next_check) { const step = first.next_check - first.candle_time - (first.next_check - first.candle_time) / 2;
     const hrs = []; for (let i = 0; i < 6; i++) hrs.push(dt(first.next_check + i * step, { hour: "2-digit", minute: "2-digit" }));
     if (step === 14400) $("checkTimes").textContent = hrs.sort().join(", "); }
-  $("signals").innerHTML = entries.map(([sym, m]) => {
-    const L = m.labels, li = (ok, title, sub) => `<li><span class="${ok ? "y" : "n"}">${ok ? "✓" : "○"}</span><span>${title}<small>${sub}</small></span></li>`;
+  return entries.map(([sym, m]) => {
+    const need = needOf(m), L = m.labels, li = (ok, title, sub) => `<li><span class="${ok ? "y" : "n"}">${ok ? "✓" : "○"}</span><span>${title}<small>${sub}</small></span></li>`;
     let state, conds;
     if (m.in_position && m.side === "short") {
       const stopDist = m.stop ? (m.stop / m.price - 1) * 100 : null;
@@ -445,24 +609,24 @@ function renderSignals(s) {
       let c2sub;
       if (!m.fast_above_slow) c2sub = `${L.fast} ist schon ${Math.abs(m.fast_gap_pct).toFixed(1)}% unter ${L.slow}${m.last_cross_down ? " (seit " + dt(m.last_cross_down, { day: "numeric", month: "short" }) + ")" : ""}. Der Bot steigt nicht verspätet ein und wartet auf die nächste frische Kreuzung.`;
       else c2sub = `${L.fast} liegt noch ${pct(m.fast_gap_pct)} über ${L.slow}. Je näher an 0%, desto näher das Short-Signal.`;
-      const missing = !c3 ? "Bot ist pausiert" : c4 === false ? `Zu wenig freie ${q}` : "Abwärtstrend: wartet auf ein frisches Short-Signal";
+      const missing = !c3 ? (s.active ? "Bot ist pausiert" : "Bereich ausgeschaltet") : c4 === false ? `Zu wenig freie ${q}` : "Abwärtstrend: wartet auf ein frisches Short-Signal";
       state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${c3 ? "⏳" : "⏸"}</span><div><b>${missing}</b>Kein Short, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot geht Short, wenn alle erfüllt sind:</li>
         ${li(true, `Kurs unter ${L.trend} (langfristiger Abwärtstrend)`, `Kurs ${pct(m.trend_gap_pct)} zur ${L.trend} (${fmt(m.ema_trend, 0)})`)}
         ${li(false, `${L.fast} kreuzt frisch unter ${L.slow} (Short-Signal)`, c2sub)}
-        ${li(c3, "Bot läuft, kein Tageslimit", c3 ? "ok" : s.paused_reason ? "Tageslimit erreicht, Pause bis Mitternacht UTC" : "im Dashboard pausiert")}
+        ${li(c3, "Bot läuft, kein Tageslimit", c3 ? "ok" : !s.active ? "Bereich ausgeschaltet" : s.paused_reason ? "Tageslimit erreicht, Pause bis Mitternacht UTC" : "im Dashboard pausiert")}
         ${li(c4 !== false, `Genug freie ${q} als Margin (mind. ca. ${need})`, free == null ? "noch unbekannt" : `${fmt(free)} ${q} frei`)}</ul>`;
     } else {
       const c1 = m.above_trend, c2fresh = false, c3 = active, c4 = free == null ? null : free >= need;
       let c2sub;
       if (m.fast_above_slow) c2sub = `${L.fast} ist schon ${pct(m.fast_gap_pct)} über ${L.slow}${m.last_cross_up ? " (seit " + dt(m.last_cross_up, { day: "numeric", month: "short" }) + ")" : ""}. Der Bot steigt nicht verspätet ein und wartet auf die nächste frische Kreuzung.`;
       else c2sub = `${L.fast} liegt noch ${Math.abs(m.fast_gap_pct).toFixed(1)}% unter ${L.slow}. Je näher an 0%, desto näher das Kaufsignal.`;
-      const missing = !c1 ? `Kein Aufwärtstrend (Kurs unter ${L.trend})` : !c3 ? "Bot ist pausiert" : c4 === false ? `Zu wenig freie ${q}` : `Wartet auf ein frisches ${fut ? "Long-Signal" : "Kaufsignal"}`;
+      const missing = !c1 ? `Kein Aufwärtstrend (Kurs unter ${L.trend})` : !c3 ? (s.active ? "Bot ist pausiert" : "Bereich ausgeschaltet") : c4 === false ? `Zu wenig freie ${q}` : `Wartet auf ein frisches ${fut ? "Long-Signal" : "Kaufsignal"}`;
       state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${c3 ? "⏳" : "⏸"}</span><div><b>${missing}</b>Kein ${fut ? "Long" : "Kauf"}, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot ${fut ? "geht Long" : "kauft"}, wenn alle erfüllt sind:</li>
         ${li(c1, `Kurs über ${L.trend} (langfristiger Aufwärtstrend)`, `Kurs ${pct(m.trend_gap_pct)} zur ${L.trend} (${fmt(m.ema_trend, 0)})`)}
         ${li(c2fresh, `${L.fast} kreuzt frisch über ${L.slow} (Kaufsignal)`, c2sub)}
-        ${li(c3, "Bot läuft, kein Tageslimit", c3 ? "ok" : s.paused_reason ? "Tageslimit erreicht, Pause bis Mitternacht UTC" : "im Dashboard pausiert")}
+        ${li(c3, "Bot läuft, kein Tageslimit", c3 ? "ok" : !s.active ? "Bereich ausgeschaltet" : s.paused_reason ? "Tageslimit erreicht, Pause bis Mitternacht UTC" : "im Dashboard pausiert")}
         ${li(c4 !== false, `Genug freie ${q} (mind. ca. ${need})`, free == null ? "noch unbekannt" : `${fmt(free)} ${q} frei`)}</ul>`;
     }
     const total = m.next_check - m.candle_time - (m.next_check - m.candle_time) / 2, now = Date.now() / 1000;
@@ -478,126 +642,355 @@ setInterval(() => document.querySelectorAll("[data-countdown]").forEach(e => {
   const left = +e.dataset.countdown - Date.now() / 1000; e.textContent = left > 0 ? "in " + dur(left) : "läuft gerade…"; }), 1000);
 
 
-// ---- settings (market, leverage, risk) ----
-let sdraft = null;
-const SFIELDS = [
-  ["leverage", "Hebel", "x", 1, 1, 5, "Nur Futures. Senkt nur die gebundene Margin, die Positionsgrösse folgt dem Risiko.", true],
-  ["risk_per_trade", "Risiko pro Trade", "%", 100, 0.1, 10, "So viel vom Konto geht verloren, wenn der Stop-Loss greift."],
-  ["max_position_pct", "Max. Positionsgrösse", "%", 100, 5, 300, "vom Konto, ganzer Positionswert. Über 100 % nur mit Hebel möglich."],
-  ["max_open_positions", "Max. offene Positionen", "", 1, 1, 5, "gleichzeitig, über alle Coins."],
-  ["max_daily_loss_pct", "Tageslimit", "%", 100, 1, 30, "Ab diesem Verlust an einem Tag keine neuen Trades bis Mitternacht UTC."],
-  ["max_drawdown_pct", "Max. Rückgang", "%", 100, 5, 80, "vom Höchststand. Dann pausiert der Bot, bis du ihn wieder startest."],
-];
-const sval = (v, mul) => +(v * mul).toFixed(mul === 100 ? 2 : 0);
+// ---- settings (market, capital, leverage, risk) ----
+let sdraft = null, sdrafts = {}, pendingAction = null;
+const pctv = v => +(v * 100).toFixed(2);
+const usd = v => fmt(v) + " " + ((state && state.quote_asset) || "USDT");
+function walletValue(s) { return s.account ? (s.account.total_value || 0) : (s.equity || 0); }
+function budgetOf(s, d) { const w = walletValue(s); return d.max_capital > 0 ? Math.min(w, d.max_capital) : w; }
+
+function fieldNum(k, label, unit, val, lo, hi, step, what, ex, envVal) {
+  const changed = envVal != null && Math.abs(envVal - val) > 1e-9;
+  return `<div class=field><div class=top><b>${label}${changed ? `<span class=envv>(.env: ${fmt(envVal, unit === "USDT" ? 0 : 1)}${unit === "USDT" ? " USDT" : unit})</span>` : ""}</b>
+    <div class=ctl><input type=number data-k="${k}" min="${lo}" max="${hi}" step="${step}" value="${val}" inputmode="decimal"><span>${unit}</span></div></div>
+    <div class=what>${what}</div>${ex ? `<div class=ex id="ex-${k}">${ex}</div>` : ""}</div>`;
+}
+
 function renderSettings(s, force) {
   if (!s.settings) return;
-  const fresh = !sdraft;
-  if (fresh) sdraft = { ...s.settings };
-  const env = s.env_settings || {}, fut = sdraft.market === "futures", busy = s.positions.length > 0;
-  document.querySelectorAll("#mktSeg button").forEach(b => { b.classList.toggle("on", b.dataset.m === sdraft.market); b.disabled = busy && b.dataset.m !== s.settings.market; });
-  const pending = s.settings.market !== s.market_type;
-  $("mktNote").textContent = busy ? "Umschalten erst ohne offene Position." : pending ? "Wird bei der nächsten Prüfung umgeschaltet (max. 30 s)…" : "";
-  if (force || fresh || !$("sets").contains(document.activeElement)) {
-    $("sets").innerHTML = SFIELDS.filter(f => !f[7] || fut).map(([k, label, unit, mul, lo, hi, help]) => {
-      const changed = sval(sdraft[k], mul) !== sval(env[k], mul);
-      const input = k === "leverage"
-        ? `<select data-k="${k}">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === +sdraft[k] ? "selected" : ""}>${n}x</option>`).join("")}</select>`
-        : `<input data-k="${k}" data-mul="${mul}" type="number" inputmode="decimal" step="${mul === 100 ? 0.5 : 1}" min="${lo}" max="${hi}" value="${sval(sdraft[k], mul)}">`;
-      return `<label><b>${label}</b><div class=inp>${input}<span>${unit}</span></div><small>${help}${changed ? ` <span class=chg>(.env: ${sval(env[k], mul)}${unit})</span>` : ""}</small></label>`;
-    }).join("") + (fut ? `<label><b>Short erlaubt</b><div class=inp><input type=checkbox data-k="allow_short" ${sdraft.allow_short ? "checked" : ""}><span>auch auf fallende Kurse setzen</span></div></label>` : "");
-    $("sets").querySelectorAll("[data-k]").forEach(el => el.oninput = el.onchange = () => {
-      const k = el.dataset.k;
-      sdraft[k] = el.type === "checkbox" ? el.checked : k === "leverage" || k === "max_open_positions" ? +el.value : +el.value / +el.dataset.mul;
-      settingsDirty(s);
-    });
-  }
-  settingsDirty(s);
+  const fresh = !sdrafts[curM];
+  if (fresh) sdrafts[curM] = { ...s.settings };
+  sdraft = sdrafts[curM];
+  if (!force && !fresh && $("setBody").contains(document.activeElement)) { settingsDirty(s); renderPreview(s); return; }
+  const d = sdraft, env = s.env_settings || {}, fut = s.market_type === "futures", q = s.quote_asset || "USDT";
+  const w = walletValue(s), B = budgetOf(s, d);
+  let h = "";
+  // 2. capital
+  const capOn = d.max_capital > 0;
+  h += `<div class=sgroup><div class=gl><h3>1 · Wie viel Geld darf der Bot hier nutzen?</h3><p>${s.account ? `Im ${fut ? "Futures" : "Spot"}-Wallet liegen gerade ca. <b>${usd(w)}</b>.` : `Das ${fut ? "Futures" : "Spot"}-Wallet wird abgefragt, sobald der Bereich eingeschaltet ist.`} Du kannst den Bot auf einen Teil davon beschränken, z. B. 50 ${q}. Der Rest wird nie angefasst.</p></div><div>
+    <div class=field><div class=top><b>Kapital für den Bot${Math.abs((env.max_capital || 0) - d.max_capital) > 1e-9 ? `<span class=envv>(.env: ${env.max_capital ? fmt(env.max_capital, 0) + " " + q : "alles"})</span>` : ""}</b>
+      <div class=ctl><label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)"><input type=checkbox id="capAll" ${capOn ? "" : "checked"}>alles</label>
+      <input type=number data-k="max_capital" min="0" step="5" value="${capOn ? d.max_capital : ""}" placeholder="${fmt(w, 0)}" ${capOn ? "" : "disabled"} inputmode="decimal"><span>${q}</span></div></div>
+      <div class=what>Alle Rechnungen unten (Risiko, Positionsgrösse, Limits) beziehen sich auf diesen Betrag. Gewinne bleiben im Wallet, der Bot rechnet aber höchstens mit diesem Kapital weiter.</div>
+      <div class=ex id="ex-max_capital"></div></div>
+  </div></div>`;
+  // 3. leverage (futures)
+  if (fut) h += `<div class=sgroup><div class=gl><h3>2 · Hebel und Short</h3><p>Der Hebel bestimmt, wie viel eigenes Geld (Margin) eine Position bindet. <b>Er macht einen Trade nicht grösser und nicht riskanter</b>: wie gross ein Trade ist, legen die Risiko-Einstellungen fest.</p></div><div>
+    <div class=field><div class=top><b>Hebel${env.leverage !== d.leverage ? `<span class=envv>(.env: ${env.leverage}x)</span>` : ""}</b><div class=ctl><select data-k="leverage">${[1, 2, 3, 4, 5].map(n => `<option value="${n}" ${n === +d.leverage ? "selected" : ""}>${n}x</option>`).join("")}</select></div></div>
+      <div class=what>Mehr Hebel = weniger gebundenes Geld, aber die Zwangsschliessung (Liquidation) rückt näher. Bei 3x liegt sie etwa 30 % entfernt, der Stop-Loss greift normalerweise schon nach 4 bis 10 %.</div>
+      <div class=ex id="ex-leverage"></div></div>
+    <div class=field><div class=top><b>Short erlaubt</b><div class=ctl><input type=checkbox data-k="allow_short" ${d.allow_short ? "checked" : ""}></div></div>
+      <div class=what>Wenn an, setzt der Bot im Abwärtstrend auf fallende Kurse. Im Backtest brachte das 2022 Gewinn, in den Jahren 2024–2026 aber Verluste. Aus = nur Long, wie bei Spot.</div><div class=ex>Im Backtest (Futures SOL + ADA, 2x, 75 ${q}, Sep 2020 bis Nov 2026) hat der Hebel bei gleichem Risiko pro Trade am Ergebnis nichts geändert. Er spart nur Margin.</div></div>
+  </div></div>`;
+  // 4. risk
+  const n = fut ? 3 : 2;
+  h += `<div class=sgroup><div class=gl><h3>${n} · Wie gross sind die Trades?</h3><p>Der Bot rechnet die Grösse jeder Position so aus, dass ein Treffer des Stop-Loss nur einen festen Teil des Kapitals kostet. Die zweite Grenze deckelt die Grösse nach oben.</p></div><div>
+    ${fieldNum("risk_per_trade", "Risiko pro Trade", "%", pctv(d.risk_per_trade), 0.1, 10, 0.5, "So viel vom Bot-Kapital verlierst du höchstens, wenn ein Trade den Stop-Loss erreicht. Profis nehmen 0,5 bis 2 %. Mehr Risiko = grössere Gewinne <i>und</i> Verluste.", " ", env.risk_per_trade != null ? pctv(env.risk_per_trade) : null)}
+    ${fieldNum("max_position_pct", "Max. Positionsgrösse", "%", pctv(d.max_position_pct), 5, 300, 5, `Positionswert höchstens so viel Prozent vom Bot-Kapital.${fut ? " Über 100 % geht nur mit Hebel." : " Bei Spot sind höchstens 100 % möglich."}`, " ", env.max_position_pct != null ? pctv(env.max_position_pct) : null)}
+    ${fieldNum("max_open_positions", "Max. offene Positionen", "", d.max_open_positions, 1, 5, 1, "So viele Trades dürfen in diesem Bereich gleichzeitig laufen, über alle seine Coins. Kommt ein Signal, wenn das Maximum erreicht ist, wird es übersprungen.", " ", env.max_open_positions)}
+  </div></div>`;
+  // 5. protection
+  h += `<div class=sgroup><div class=gl><h3>${n + 1} · Notbremsen</h3><p>Zwei Sicherungen, falls es schlecht läuft. Sie gelten nur für diesen Bereich und stoppen nur neue Trades. Offene Positionen behalten immer ihren Stop-Loss bei Binance.</p></div><div>
+    ${fieldNum("max_daily_loss_pct", "Tageslimit", "%", pctv(d.max_daily_loss_pct), 1, 30, 0.5, "Verliert das Bot-Kapital an einem Tag mehr als das, macht der Bot bis Mitternacht UTC (01:00 Uhr Schweizer Zeit) keine neuen Trades.", " ", env.max_daily_loss_pct != null ? pctv(env.max_daily_loss_pct) : null)}
+    ${fieldNum("max_drawdown_pct", "Max. Rückgang", "%", pctv(d.max_drawdown_pct), 5, 80, 1, "Fällt das Bot-Kapital so weit unter seinen Höchststand, pausiert der Bot ganz, bis du ihn mit „Starten“ wieder einschaltest.", " ", env.max_drawdown_pct != null ? pctv(env.max_drawdown_pct) : null)}
+  </div></div>`;
+  h += `<div id="setWarn" style="margin-top:16px"></div><div class=row style="justify-content:flex-start;gap:8px;flex-wrap:wrap"><button id="resetSets">${MNAME[curM]}: alle Werte aus der .env übernehmen</button><span id="setMsg" class="coinmsg"></span></div>`;
+  $("setBody").innerHTML = h;
+  // wiring
+  $("capAll").onchange = () => { sdraft.max_capital = $("capAll").checked ? 0 : Math.max(5, Math.round(walletValue(V()) / 5) * 5 || 25); renderSettings(V(), true); };
+  $("setBody").querySelectorAll("[data-k]").forEach(el => el.oninput = el.onchange = () => {
+    const k = el.dataset.k;
+    if (el.type === "checkbox") sdraft[k] = el.checked;
+    else if (k === "leverage" || k === "max_open_positions") sdraft[k] = Math.round(+el.value || 1);
+    else if (k === "max_capital") sdraft[k] = Math.max(0, +el.value || 0);
+    else sdraft[k] = (+el.value || 0) / 100;
+    settingsDirty(V()); renderPreview(V());
+  });
+  $("resetSets").onclick = resetSettings;
+  settingsDirty(s); renderPreview(s);
 }
+
 function settingsChanges(s) {
-  return Object.keys(sdraft).filter(k => k === "market" || k === "allow_short" ? sdraft[k] !== s.settings[k] : Math.abs(sdraft[k] - s.settings[k]) > 1e-9);
+  return Object.keys(sdraft).filter(k => typeof sdraft[k] !== "number" ? sdraft[k] !== s.settings[k] : Math.abs(sdraft[k] - s.settings[k]) > 1e-9);
 }
 function settingsDirty(s) {
-  const ch = settingsChanges(s), w = [];
-  $("saveSets").disabled = !ch.length;
-  const q = s.quote_asset || "USDT", eq = s.equity || 0;
-  if (sdraft.market === "futures") {
-    const notional = eq * Math.min(sdraft.max_position_pct, sdraft.leverage);
-    if (notional < 20) w.push(`Mit ca. ${fmt(eq)} ${q} sind höchstens ca. ${fmt(notional)} ${q} Positionswert möglich. Binance verlangt bei ETH-Futures mind. 20, bei BTC mind. 100 ${q}.`);
-    if (sdraft.max_position_pct > sdraft.leverage) w.push(`Max. Positionsgrösse ${sval(sdraft.max_position_pct, 100)}% geht mit ${sdraft.leverage}x Hebel nicht ganz: höchstens ${sdraft.leverage * 100}% vom Konto.`);
-  } else if (sdraft.max_position_pct > 1) w.push("Bei Spot gibt es keinen Hebel: mehr als 100 % Positionsgrösse wirkt wie 100 %.");
-  if (sdraft.risk_per_trade > sdraft.max_daily_loss_pct) w.push(`Ein einziger Verlust (${sval(sdraft.risk_per_trade, 100)}%) löst schon das Tageslimit (${sval(sdraft.max_daily_loss_pct, 100)}%) aus. Danach bis Mitternacht UTC keine neuen Trades.`);
-  const n = Math.floor(sdraft.max_drawdown_pct / sdraft.risk_per_trade);
-  if (n <= 4) w.push(`Bei ${sval(sdraft.risk_per_trade, 100)}% Risiko pausiert der Bot schon nach etwa ${n} Verlusten in Folge (Max. Rückgang ${sval(sdraft.max_drawdown_pct, 100)}%).`);
-  $("setWarn").innerHTML = w.map(x => `<div class=hint>${esc(x)}</div>`).join("");
+  const d = sdraft, ch = settingsChanges(s), q = s.quote_asset || "USDT", fut = s.market_type === "futures";
+  const B = budgetOf(s, d), lev = fut ? d.leverage : 1;
+  $("saveBar").classList.toggle("on", ch.length > 0);
+  $("saveBarText").textContent = `${MNAME[curM]}: ` + (ch.length === 1 ? "1 ungespeicherte Änderung" : `${ch.length} ungespeicherte Änderungen`);
+  // live examples
+  const set = (id, html) => { const e = $(id); if (e) e.innerHTML = html; };
+  set("ex-max_capital", d.max_capital > 0 && d.max_capital > walletValue(s) + 0.01
+    ? `⚠️ Im Wallet liegen nur ${usd(walletValue(s))}. Der Bot rechnet deshalb vorerst mit ${usd(B)}.`
+    : `Der Bot rechnet mit <b>${usd(B)}</b>${d.max_capital > 0 ? ` von ${usd(walletValue(s))} im Wallet` : " (alles im Wallet)"}.`);
+  set("ex-risk_per_trade", `Beispiel: ${usd(B)} × ${fmt(d.risk_per_trade * 100, 1)} % = höchstens <b>${usd(B * d.risk_per_trade)}</b> Verlust pro Trade, wenn der Stop-Loss greift. ${Math.floor(d.max_drawdown_pct / d.risk_per_trade) <= 4 ? `<br>⚠️ Schon nach ca. ${Math.floor(d.max_drawdown_pct / d.risk_per_trade)} Verlusten in Folge greift die Notbremse „Max. Rückgang“.` : ""}`);
+  set("ex-max_position_pct", `Eine Position ist höchstens <b>${usd(B * Math.min(d.max_position_pct, lev))}</b> gross${fut ? ` und bindet dabei höchstens ${usd(B * Math.min(d.max_position_pct, lev) / lev)} Margin` : ""}.${d.max_position_pct > lev ? `<br>⚠️ Mit ${lev}x ${fut ? "Hebel" : "(Spot)"} sind höchstens ${lev * 100} % möglich.` : ""}`);
+  set("ex-max_open_positions", `Mit ${s.symbols.length} Coin(s) ausgewählt: ${d.max_open_positions >= s.symbols.length ? "jeder Coin kann gleichzeitig eine Position haben." : `höchstens ${d.max_open_positions} davon gleichzeitig.`}`);
+  set("ex-max_daily_loss_pct", `Bei ${usd(B)}: Pause ab ca. <b>−${usd(B * d.max_daily_loss_pct)}</b> an einem Tag.${d.risk_per_trade > d.max_daily_loss_pct ? `<br>⚠️ Ein einziger Verlust (${fmt(d.risk_per_trade * 100, 1)} %) löst das Tageslimit schon aus.` : ""}`);
+  set("ex-max_drawdown_pct", `Bei ${usd(B)}: Bot pausiert ab ca. <b>−${usd(B * d.max_drawdown_pct)}</b> unter dem Höchststand, also nach etwa ${Math.max(1, Math.floor(d.max_drawdown_pct / d.risk_per_trade))} Verlusten in Folge.`);
+  if (fut) set("ex-leverage", `Beispiel: Eine Position von ${usd(60)} bindet bei ${d.leverage}x nur <b>${usd(60 / d.leverage)}</b> Margin. Der Verlust beim Stop-Loss ist bei jedem Hebel gleich.`);
+  const w = [];
+  if (!fut && d.max_position_pct > 1) w.push("Bei Spot gibt es keinen Hebel: mehr als 100 % Positionsgrösse wirkt wie 100 %.");
+  if (s.active && d.max_capital > 0 && s.account && d.max_capital > walletValue(s) + 0.01) w.push(`Im ${MNAME[curM]}-Wallet liegen nur ${usd(walletValue(s))}. ${fut ? `In der Binance-App ${q} vom Spot- ins USDⓈ-M-Futures-Wallet übertragen.` : `Mehr ${q} ins Spot-Wallet übertragen oder das Kapital senken.`}`);
+  $("setWarn") && ($("setWarn").innerHTML = w.map(x => `<div class=hint>${esc(x)}</div>`).join(""));
 }
-document.querySelectorAll("#mktSeg button").forEach(b => b.onclick = () => {
-  if (!sdraft || b.disabled) return; sdraft.market = b.dataset.m; renderSettings(state, true); });
-$("saveSets").onclick = () => {
-  const s = state, ch = settingsChanges(s);
-  const risky = (sdraft.market === "futures" && s.settings.market !== "futures") || sdraft.risk_per_trade > s.settings.risk_per_trade + 1e-9 ||
-    sdraft.leverage > s.settings.leverage || sdraft.max_drawdown_pct > s.settings.max_drawdown_pct + 1e-9 || sdraft.max_position_pct > s.settings.max_position_pct + 1e-9;
-  let text = "Die neuen Werte gelten ab der nächsten Prüfung (spätestens in 30 Sekunden), ohne Neustart.";
-  if (sdraft.market !== s.settings.market) text = sdraft.market === "futures"
-    ? `Der Bot handelt dann im USDⓈ-M-Futures-Wallet, mit ${sdraft.leverage}x Hebel${sdraft.allow_short ? " und auch Short" : ""}. Reihenfolge: zuerst hier umschalten, danach in der Binance-App ${s.quote_asset || "USDT"} von Spot nach Futures übertragen. Der API-Key braucht "Enable Futures". Futures können schneller und mehr verlieren als Spot. Gewinn ist nie garantiert.`
-    : `Der Bot handelt dann wieder im Spot-Wallet, nur Long. Zuerst hier umschalten, danach ${s.quote_asset || "USDT"} von Futures zurück nach Spot übertragen.`;
-  else if (risky) text = "Du erhöhst das Risiko: Verluste können dadurch grösser werden. " + text;
-  $("setModalTitle").textContent = sdraft.market !== s.settings.market ? (sdraft.market === "futures" ? "Auf Futures umschalten?" : "Zurück auf Spot?") : "Einstellungen speichern?";
+
+function renderPreview(s) {
+  if (!sdraft) return;
+  const d = sdraft, fut = s.market_type === "futures", lev = fut ? d.leverage : 1, q = s.quote_asset || "USDT";
+  const B = budgetOf(s, d), free = Math.min(s.account ? s.account.free_quote : B, B);
+  const items = s.symbols.map(sym => {
+    const m = (s.market || {})[sym];
+    if (!m || !m.atr) return `<div class=pv><div class=head>${coin(sym)}</div><div class=empty>Noch keine Kursdaten.</div></div>`;
+    const minN = m.min_notional || (fut ? (sym === "BTCUSDT" ? 100 : 20) : 5);
+    const stopPct = (m.stop_atr || 2.5) * m.atr / m.price;
+    const byRisk = B * d.risk_per_trade / stopPct, byCap = B * Math.min(d.max_position_pct, lev), byCash = free * lev * 0.995;
+    const notional = Math.max(0, Math.min(byRisk, byCap, byCash));
+    const limit = notional === byRisk ? "Risiko pro Trade" : notional === byCap ? "Max. Positionsgrösse" : "freies Guthaben";
+    const ok = notional >= minN * 1.01;
+    const need = Math.max(minN * stopPct / d.risk_per_trade, minN / Math.min(d.max_position_pct, lev), minN / lev) * 1.03;
+    const needRisk = minN * stopPct / B * 100 * 1.03;
+    let verdict;
+    if (ok) verdict = `<div class="verdict ok">✓ Trade möglich<small>Binance verlangt mind. ${fmt(minN, 0)} ${q}. Begrenzt durch: ${limit}.</small></div>`;
+    else {
+      const tips = [];
+      if (need <= walletValue(s) * 1.0001 || d.max_capital > 0) tips.push(`Kapital auf mind. ${fmt(Math.ceil(need), 0)} ${q}`);
+      if (needRisk <= 10 && notional === byRisk) tips.push(`Risiko auf mind. ${fmt(Math.ceil(needRisk * 2) / 2, 1)} %`);
+      if (notional === byCap && minN / B <= 3) tips.push(`Positionsgrösse auf mind. ${fmt(Math.ceil(minN / B * 100 / 5) * 5 * 1.0, 0)} %${fut && minN / B > lev ? ` und Hebel ${Math.ceil(minN / B)}x` : ""}`);
+      verdict = `<div class="verdict no">✕ Zu klein für Binance<small>${fmt(notional)} statt mind. ${fmt(minN, 0)} ${q}. Signale werden übersprungen.${tips.length ? "<br>Möglich mit: " + tips.join(" oder ") + "." : ` Dafür braucht es ca. ${fmt(Math.ceil(need), 0)} ${q} Kapital.`}</small></div>`;
+    }
+    return `<div class=pv><div class=head>${coin(sym)}<span class=num>${fmt(m.price)}</span></div><dl>
+      <dt>Stop-Loss-Abstand</dt><dd>ca. ${fmt(stopPct * 100, 1)} %</dd>
+      <dt>Positionswert</dt><dd>${fmt(notional)} ${q}</dd>
+      ${fut ? `<dt>gebundene Margin (${lev}x)</dt><dd>${fmt(notional / lev)} ${q}</dd>` : ""}
+      <dt>Verlust beim Stop</dt><dd class=neg>−${fmt(notional * stopPct)} ${q}</dd></dl>${verdict}</div>`;
+  });
+  $("preview").innerHTML = items.join("") || `<div class=empty>Keine Coins ausgewählt. Wähle oben Coins für ${MNAME[curM]}.</div>`;
+}
+
+function askSave() {
+  const s = V(), d = sdraft, cur = s.settings;
+  const risky = d.risk_per_trade > cur.risk_per_trade + 1e-9 || (s.market_type === "futures" && d.leverage > cur.leverage) ||
+    d.max_drawdown_pct > cur.max_drawdown_pct + 1e-9 || d.max_daily_loss_pct > cur.max_daily_loss_pct + 1e-9 ||
+    d.max_position_pct > cur.max_position_pct + 1e-9 || d.max_open_positions > cur.max_open_positions ||
+    (s.market_type === "futures" && d.allow_short && !cur.allow_short) ||
+    (d.max_capital === 0 && cur.max_capital > 0) || (d.max_capital > cur.max_capital + 1e-9 && cur.max_capital > 0);
+  let text = "Die neuen Werte gelten ab der nächsten Prüfung (spätestens in 30 Sekunden), ohne Neustart. Der andere Bereich bleibt unverändert.";
+  if (risky) text = "Du erhöhst das Risiko: Gewinne, aber auch Verluste können dadurch grösser werden. Gewinn ist nie garantiert. " + text;
+  if (d.max_capital !== cur.max_capital) text += " Tageslimit und Höchststand starten mit dem neuen Kapital neu.";
+  $("setModalTitle").textContent = `Einstellungen für ${MNAME[curM]} speichern?`;
   $("setModalText").textContent = text;
+  $("setYes").textContent = "Speichern";
   $("setYes").className = risky ? "danger" : "primary";
+  pendingAction = saveSettingsNow;
   $("setModal").style.display = "flex";
-};
-$("setNo").onclick = () => $("setModal").style.display = "none";
-$("setYes").onclick = async () => {
-  $("setModal").style.display = "none";
-  const body = {}; settingsChanges(state).forEach(k => body[k] = sdraft[k]);
-  const r = await fetch("/api/settings", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+}
+async function saveSettingsNow() {
+  const m = curM, body = {}; settingsChanges(V()).forEach(k => body[k] = sdraft[k]);
+  const r = await fetch("/api/settings?market=" + m, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
-  if (r.ok) { $("setMsg").textContent = "Gespeichert ✓"; sdraft = null; refresh(); } else $("setMsg").textContent = j.detail || "Fehler";
-};
-$("resetSets").onclick = async () => {
-  const r = await fetch("/api/settings", { method: "DELETE", credentials: "same-origin" });
+  if (r.ok) { sdrafts[m] = null; sdraft = null; await refresh(); renderSettings(V(), true); $("setMsg").textContent = "Gespeichert ✓ Gilt ab der nächsten Prüfung."; }
+  else { $("saveBarText").textContent = j.detail || "Fehler beim Speichern"; }
+}
+async function resetSettings() {
+  const m = curM;
+  const r = await fetch("/api/settings?market=" + m, { method: "DELETE", credentials: "same-origin" });
   const j = await r.json().catch(() => ({}));
-  if (r.ok) { $("setMsg").textContent = "Auf .env zurückgesetzt ✓"; sdraft = null; refresh(); } else $("setMsg").textContent = j.detail || "Fehler";
-};
+  if (r.ok) { sdrafts[m] = null; sdraft = null; await refresh(); renderSettings(V(), true); $("setMsg").textContent = "Auf .env zurückgesetzt ✓"; } else $("setMsg").textContent = j.detail || "Fehler";
+}
+$("saveSets").onclick = askSave;
+$("discardSets").onclick = () => { sdrafts[curM] = null; sdraft = null; renderSettings(V(), true); };
+$("setNo").onclick = () => { $("setModal").style.display = "none"; pendingAction = null; };
+$("setYes").onclick = async () => { $("setModal").style.display = "none"; const f = pendingAction; pendingAction = null; if (f) await f(); };
+
+// ---- areas: spot and futures side by side ----
+function renderAreaSeg(s) {
+  $("areaSeg").innerHTML = MK.filter(m => s.markets[m]).map(m => { const a = s.markets[m];
+    return `<button class="${m === curM ? "on" : ""}" data-am="${m}"><b>${MNAME[m]} ${onoff(a.active)}</b>${m === "spot" ? "Coins kaufen und verkaufen · nur Long · kein Hebel" : `Long${a.shorts ? " + Short" : ""} · ${a.leverage}x Hebel`}<br>${a.symbols.length ? a.symbols.map(short).join(", ") : "keine Coins"} · ${a.max_capital > 0 ? fmt(a.max_capital, 0) + " " + (s.quote_asset || "USDT") : "ganzes Wallet"}</button>`; }).join("");
+}
+$("areaSeg").addEventListener("click", e => { const b = e.target.closest("[data-am]"); if (!b || !state) return;
+  curM = b.dataset.am; renderAreaSeg(state); renderAreaCard(state); renderCoins(V()); renderSettings(V(), true); });
+function renderAreaCard(s) {
+  const a = s.markets[curM]; if (!a) return;
+  const q = s.quote_asset || "USDT", fut = curM === "futures", open = a.positions.length;
+  const what = fut
+    ? `Futures sind Wetten auf den Kurs: Long (steigt) und, wenn erlaubt, Short (fällt), auch mit Hebel. Gewinne und Verluste kommen schneller als bei Spot. Nötig: ${q} im USDⓈ-M-Futures-Wallet, ein API-Key mit „Enable Futures“ und pro Trade ein Mindest-Positionswert (BTC 100, ETH 20, SOL/ADA 5 ${q}).`
+    : `Spot ist der ruhigere Bereich: der Bot kauft echte Coins und verkauft sie wieder. Kein Hebel, kein Short, du kannst nie mehr verlieren als eingesetzt. Gut für die grossen Coins wie BTC und ETH.`;
+  let note = "";
+  if (!a.active && open) note = `<div class=hint style="margin:12px 0 0">Ausgeschaltet, aber ${open} Position(en) offen: der Bot verwaltet sie weiter (Stop-Loss, Ausstieg), eröffnet hier aber keine neuen.</div>`;
+  else if (!a.active && !a.symbols.length) note = `<div class=infobox>Zum Einschalten zuerst unten Coins wählen und das Kapital festlegen.</div>`;
+  $("areaCard").innerHTML = `<div class=switchrow><div><h2 style="margin:0">Bereich ${MNAME[curM]} ${onoff(a.active)}</h2><p>${what}</p></div>
+    <button class="sw ${a.active ? "on" : ""}" id="areaSw" aria-label="${MNAME[curM]} ein- oder ausschalten" ${!a.active && !a.symbols.length ? "disabled title='Zuerst Coins wählen'" : ""}></button></div>${note}`;
+  $("areaSw").onclick = () => {
+    const turnOn = !a.active, sv = view(s, curM), cap = sv.max_capital > 0 ? fmt(sv.max_capital, 0) + " " + q : "das ganze " + MNAME[curM] + "-Wallet";
+    $("setModalTitle").textContent = `${MNAME[curM]} ${turnOn ? "einschalten" : "ausschalten"}?`;
+    $("setModalText").textContent = turnOn
+      ? `Der Bot handelt dann zusätzlich im ${MNAME[curM]}-Bereich mit ${sv.symbols.map(short).join(", ")} und nutzt dort ${cap}, mit ${fmt(sv.settings.risk_per_trade * 100, 1)} % Risiko pro Trade.${fut ? ` Hebel ${sv.settings.leverage}x, ${sv.settings.allow_short ? "Long und Short" : "nur Long"}.` : ""} Gewinn ist nie garantiert.`
+      : `Der Bot eröffnet im ${MNAME[curM]}-Bereich keine neuen Trades mehr.${open ? " Die offenen Positionen behalten ihren Stop-Loss und werden wie gewohnt geschlossen." : ""} Der andere Bereich läuft weiter.`;
+    $("setYes").textContent = turnOn ? "Einschalten" : "Ausschalten";
+    $("setYes").className = turnOn ? "danger" : "primary";
+    pendingAction = async () => {
+      const m = curM, r = await fetch("/api/markets", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ market: m, active: turnOn }) });
+      const j = await r.json().catch(() => ({}));
+      if (!r.ok) $("coinMsg").textContent = j.detail || "Fehler";
+      await refresh();
+    };
+    $("setModal").style.display = "flex";
+  };
+}
+function renderAreasOv(s) {
+  const q = s.quote_asset || "USDT";
+  $("areasOv").innerHTML = MK.filter(m => s.markets[m]).map(m => {
+    const a = view(s, m), fut = m === "futures";
+    const sub = `${a.symbols.length ? a.symbols.map(short).join(" · ") : "keine Coins"} · ${fut ? `${a.leverage}x · ${a.shorts ? "Long + Short" : "nur Long"}` : "nur Long"}`;
+    const head = `<div class=ahead><div><h3>${MNAME[m]} ${onoff(a.active)}</h3><div class=sub>${sub}</div></div><button class=linkbtn data-go="einstellungen" data-am="${m}">Einstellen →</button></div>`;
+    if (!a.in_use) return `<div class="card acard offc">${head}<div class=empty style="padding:10px 0">Ausgeschaltet. Unter Einstellungen Coins wählen, Kapital festlegen und einschalten.</div></div>`;
+    const dayBase = a.equity - a.day_pnl, dl = dayBase ? Math.max(0, -a.day_pnl / dayBase * 100) : 0, dlim = a.limits.max_daily_loss_pct * 100;
+    const dd = a.peak_equity ? Math.max(0, (1 - a.equity / a.peak_equity) * 100) : 0, ddlim = a.limits.max_drawdown_pct * 100;
+    const totPct = a.start_equity ? a.total_pnl / a.start_equity * 100 : 0;
+    const ps = !a.enabled ? "<span style='color:var(--warning)'>pausiert</span>" : a.paused_reason ? "<span style='color:var(--warning)'>Tagespause</span>" : "";
+    return `<div class="card acard">${head}
+      <div class=nums><div><div class=l>Bot-Kapital</div><div class="v num">${fmt(a.equity)}</div><div class=l>${a.max_capital > 0 ? "max. " + fmt(a.max_capital, 0) + " " + q : "ganzes Wallet"}</div></div>
+        <div><div class=l>Gewinn gesamt</div><div class="v num ${cls(a.total_pnl)}">${signed(a.total_pnl)}</div><div class=l>${totPct.toFixed(1)} % · ${a.closed_trades} Trades</div></div>
+        <div><div class=l>Positionen</div><div class="v num">${a.positions.length}</div><div class=l>${a.positions.length ? `<span class="${cls(a.open_pnl)}">${signed(a.open_pnl)}</span> offen` : ps || "max. " + a.limits.max_open_positions}</div></div></div>
+      <div class=lims><div>Verlust heute <b class=num>${dl.toFixed(1)} %</b><div class=bar><i style="width:${Math.min(100, dl / dlim * 100)}%"></i></div>Pause ab −${fmt(dlim, 0)} %</div>
+        <div>Unter Höchststand <b class=num>${dd.toFixed(1)} %</b><div class=bar><i style="width:${Math.min(100, dd / ddlim * 100)}%"></i></div>Bot stoppt ab −${fmt(ddlim, 0)} %</div></div></div>`;
+  }).join("");
+}
+
+// ---- overview, wallet budget, bot status, events ----
+function coinState(s, sym, m) {
+  const fut = s.market_type === "futures";
+  if (!m) return ["off", "keine Daten", "Warte auf Kursdaten."];
+  if (m.in_position) return [m.side === "short" ? "short" : "hold", m.side === "short" ? "Short offen" : (fut ? "Long offen" : "Position offen"),
+    `Eingestiegen zu <b>${fmt(m.entry)}</b>, Stop-Loss bei <b>${fmt(m.stop)}</b>.`];
+  if (!s.active) return ["off", "aus", "Bereich ausgeschaltet, keine neuen Trades."];
+  if (!s.enabled) return ["off", "pausiert", "Bot ist pausiert, keine neuen Trades."];
+  const up = m.above_trend;
+  if (up) return ["wait", "wartet", m.fast_above_slow ? `Aufwärtstrend läuft schon, wartet auf die nächste frische Kreuzung.` : `Aufwärtstrend: ${m.labels.fast} noch ${Math.abs(m.fast_gap_pct).toFixed(1)} % unter ${m.labels.slow}. ${fut ? "Long" : "Kauf"}, sobald sie darüber kreuzt.`];
+  if (m.shorts) return ["wait", "wartet", !m.fast_above_slow ? `Abwärtstrend läuft schon, wartet auf die nächste frische Kreuzung.` : `Abwärtstrend: ${m.labels.fast} noch ${Math.abs(m.fast_gap_pct).toFixed(1)} % über ${m.labels.slow}. Short, sobald sie darunter kreuzt.`];
+  return ["wait", "wartet", `Kurs unter ${m.labels.trend}: kein Aufwärtstrend, der Bot bleibt draussen.`];
+}
+function renderOverviewCoins(s) {
+  const rows = [];
+  MK.filter(m => s.markets[m] && s.markets[m].in_use).forEach(mk => {
+    const v = view(s, mk);
+    const syms = [...new Set([...(v.active ? v.symbols : []), ...v.positions.map(p => p.symbol)])];
+    syms.forEach(sym => {
+      const m = (v.market || {})[sym], [k, tag, txt] = coinState(v, sym, m);
+      rows.push(`<div class=orow><div>${coin(sym)}${mtag(mk)}</div><div class=txt>${txt}${m && m.next_check ? ` <span style="color:var(--text-muted)">· nächste Entscheidung ${dt(m.next_check, { hour: "2-digit", minute: "2-digit" })}</span>` : ""}</div>
+        <div style="text-align:right"><div class=px>${m ? fmt(m.price) : "–"}</div><span class="tag ${k}">${tag}</span></div></div>`);
+    });
+  });
+  $("ovCoins").innerHTML = rows.join("") || `<div class=empty>Keine Coins aktiv. Unter <button class=linkbtn data-go="einstellungen">Einstellungen</button> einen Bereich einschalten.</div>`;
+}
+function budgetHtml(s) {
+  const q = s.quote_asset || "USDT", w = walletValue(s), B = s.max_capital > 0 ? Math.min(w, s.max_capital) : w, fut = s.market_type === "futures";
+  const used = s.positions.reduce((a, p) => a + (fut ? p.qty * p.entry / s.leverage : p.cost), 0);
+  const pctB = w ? Math.min(100, B / w * 100) : 0;
+  const ex = (s.account && s.account.positions) || [];
+  return `<dl class="kv num"><dt>Im ${fut ? "Futures" : "Spot"}-Wallet</dt><dd>${usd(w)}</dd>
+    <dt>Davon darf der Bot nutzen</dt><dd><b>${usd(B)}</b>${s.max_capital > 0 ? "" : " (alles)"}</dd>
+    <dt>In Positionen gebunden</dt><dd>${usd(used)}</dd>
+    <dt>Max. Verlust pro Trade</dt><dd>${usd(B * s.limits.risk_per_trade)} (${fmt(s.limits.risk_per_trade * 100, 1)} %)</dd></dl>
+    <div class=bar style="height:10px"><i style="width:${pctB}%;background:var(--series-1)"></i></div>
+    ${fut ? `<h2 style="margin-top:18px">Positionen bei Binance</h2>` + (ex.length ? `<table class=num><tr><th>Coin</th><th>Richtung</th><th class=r>Menge</th><th class=r>Offener Gewinn</th></tr>` +
+      ex.map(x => `<tr><td>${coin(x.symbol)}</td><td>${x.amt > 0 ? "LONG" : "SHORT"}</td><td class=r>${fmt(Math.abs(x.amt), 4)}</td><td class="r ${cls(x.upnl)}">${signed(x.upnl)}</td></tr>`).join("") + `</table>`
+      : `<div class=empty>Keine offenen Futures-Positionen bei Binance.</div>`) : ""}`;
+}
+function renderBot(s) {
+  const c = s.connection || {}, hb = s.heartbeat_age;
+  const a = (MK.map(m => s.markets[m] && s.markets[m].account).find(x => x)) || {};
+  const area = m => { const x = s.markets[m]; return x ? `${MNAME[m]} ${x.active ? "an" : "aus"}` : ""; };
+  const box = (l, v, sub) => `<div class=sbox><div class=l>${l}</div><div class=v>${v}</div>${sub ? `<div class=s>${sub}</div>` : ""}</div>`;
+  const run = hb == null || hb > 180 ? "<span class=neg>läuft nicht</span>" : !s.enabled ? "<span style='color:var(--warning)'>pausiert</span>" : s.paused_reason ? "<span style='color:var(--warning)'>Tagespause</span>" : "<span class=pos>läuft</span>";
+  $("botStatus").innerHTML = [
+    box("Zustand", run, hb == null ? "noch kein Lebenszeichen" : `letzte Runde ${ago(Date.now() / 1000 - hb)}`),
+    box("Modus", s.mode === "live" ? "LIVE · echtes Geld" : s.mode.toUpperCase() + " · Spielgeld", "aus der .env"),
+    box("Bereiche", MK.map(area).filter(x => x).join(" · "), s.markets.futures ? `Futures ${s.markets.futures.leverage}x, ${s.markets.futures.shorts ? "Long + Short" : "nur Long"}` : ""),
+    box("Binance", c.ok ? "<span class=pos>verbunden</span>" : c.error ? "<span class=neg>Problem</span>" : "–", c.ok ? `Antwortzeit ${a.latency_ms ?? "–"} ms` : esc(c.error || "")),
+    box("Version", "v" + esc(s.version), "Updates unter Einstellungen"),
+    box("Coins", MK.filter(m => s.markets[m] && s.markets[m].active).map(m => `${MNAME[m]}: ${s.markets[m].symbols.map(short).join(", ") || "–"}`).join("<br>") || "–", `${s.interval}-Kerzen · Prüfung alle 30 s`),
+  ].join("");
+}
+function renderEvents() {
+  const icon = { check: "🔎", warn: "⚠️", error: "⛔", info: "•" };
+  const f = evFilter, list = lastEvents.filter(e => f === "all" ? true : f === "problem" ? ["warn", "error"].includes(e.level) : f === "check" ? e.level === "check"
+    : f === "settings" ? /Einstellung|Coins im Dashboard|Markt umgestellt|Bereich|Kapital|Update/.test(e.msg) : /KAUF|VERKAUF|SHORT|Stop-Loss|Notstopp|Notverkauf/.test(e.msg));
+  $("events").innerHTML = list.map(e => `<div class="${e.level}"><time>${dt(e.ts)}</time><span>${icon[e.level] || "•"} ${mtag(e.market)} ${esc(e.msg)}</span></div>`).join("") || `<div class=empty>Keine Einträge für diesen Filter.</div>`;
+}
+$("evFilter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; evFilter = b.dataset.f;
+  [...$("evFilter").children].forEach(x => x.classList.toggle("on", x === b)); renderEvents(); });
+
+// ---- pages ----
+const PAGES = ["uebersicht", "maerkte", "wallet", "einstellungen", "bot"];
+function showPage() {
+  const p = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "uebersicht";
+  PAGES.forEach(x => $("p-" + x).classList.toggle("on", x === p));
+  document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.p === p));
+  if (p === "uebersicht") setTimeout(drawChart, 0);
+  if (p === "einstellungen" && state) { renderAreaSeg(state); renderAreaCard(state); renderCoins(V()); renderSettings(V(), true); }
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", showPage);
+document.addEventListener("click", e => { const b = e.target.closest("[data-go]"); if (!b) return;
+  if (b.dataset.am) curM = b.dataset.am;
+  if (location.hash.slice(1) === b.dataset.go) showPage(); else location.hash = b.dataset.go; });
+showPage();
 
 // ---- coin selection ----
-let draft = null, pairs = null;
+let draft = null, drafts = {}, pairs = {};
 async function loadPairs() {
-  if (pairs) return; try { pairs = await api("/api/pairs"); } catch { pairs = []; }
-  $("pairList").innerHTML = pairs.map(p => `<option value="${p.replace(/USDT$/, "")}">${p}</option>`).join("");
+  const m = curM;
+  if (!pairs[m]) { try { pairs[m] = await api("/api/pairs?market=" + m); } catch { pairs[m] = []; } }
+  $("pairList").innerHTML = pairs[m].map(p => `<option value="${short(p)}">${p}</option>`).join("");
 }
+function otherArea(sym) { const o = curM === "spot" ? "futures" : "spot", x = state && state.markets[o];
+  return x && (x.symbols.includes(sym) || x.positions.some(p => p.symbol === sym)) ? o : null; }
 function renderCoins(s) {
-  if (!draft) draft = [...s.symbols];
-  const open = new Set(s.positions.map(p => p.symbol)), q = s.quote_asset || "USDT";
-  $("coinChips").innerHTML = draft.map(sym => `<span class="cchip ${open.has(sym) ? "locked" : ""}">${coin(sym)}<button type=button data-rm="${sym}" title="${open.has(sym) ? "Position offen – erst nach dem Verkauf entfernbar" : "Entfernen"}">×</button></span>`).join("");
+  if (!drafts[curM]) drafts[curM] = [...s.symbols];
+  draft = drafts[curM];
+  const fut = s.market_type === "futures", open = new Set(s.positions.map(p => p.symbol)), q = s.quote_asset || "USDT";
+  $("coinsSub").textContent = `womit der Bot im ${MNAME[curM]}-Bereich handelt`;
+  $("coinsWhat").innerHTML = fut
+    ? `Hier z. B. die beweglicheren Coins wie SOL oder ADA, wenn BTC und ETH im Spot laufen. Ein Coin kann nur in <b>einem</b> Bereich sein, damit der Bot nie doppelt oder gegen sich selbst wettet.`
+    : `Für Spot eignen sich die grossen, ruhigeren Coins wie BTC und ETH. Ein Coin kann nur in <b>einem</b> Bereich sein, damit der Bot nie doppelt oder gegen sich selbst wettet.`;
+  $("coinChips").innerHTML = draft.map(sym => `<span class="cchip ${open.has(sym) ? "locked" : ""}">${coin(sym)}<button type=button data-rm="${sym}" title="${open.has(sym) ? "Position offen – erst nach dem Verkauf entfernbar" : "Entfernen"}">×</button></span>`).join("")
+    || `<span class=coinmsg>Noch keine Coins in ${MNAME[curM]}.</span>`;
   const dirty = draft.join() !== s.symbols.join();
-  $("saveCoins").disabled = !dirty || !draft.length;
+  $("saveCoins").disabled = !dirty || (!draft.length && s.active);
   // warnings
   const budget = (s.max_capital > 0 ? s.max_capital : (s.account ? s.account.free_quote : s.equity)) || 0;
-  const perPos = budget * s.limits.max_position_pct;
+  const perPos = budget * Math.min(s.limits.max_position_pct, fut ? s.leverage : 1);
   const w = [];
-  if (s.market_type === "futures" && draft.includes("BTCUSDT") && perPos < 100) w.push(`BTC-Futures verlangen mind. 100 ${q} Positionswert, hier sind höchstens ca. ${fmt(perPos)} möglich. BTC-Signale werden übersprungen.`);
-  if (s.market_type !== "futures" && perPos && perPos < 6) w.push(`Pro Position stehen nur ca. ${fmt(perPos)} ${q} zur Verfügung (MAX_POSITION_PCT ${s.limits.max_position_pct * 100}% von ${fmt(budget)}). Binance verlangt mind. ca. 5 ${q}, Kaufsignale werden sonst übersprungen.`);
+  if (fut && draft.includes("BTCUSDT") && perPos < 100) w.push(`BTC-Futures verlangen mind. 100 ${q} Positionswert, hier sind höchstens ca. ${fmt(perPos)} möglich. BTC-Signale werden übersprungen.`);
+  if (fut && draft.includes("ETHUSDT") && perPos < 20) w.push(`ETH-Futures verlangen mind. 20 ${q} Positionswert, hier sind höchstens ca. ${fmt(perPos)} möglich.`);
+  if (!fut && perPos && perPos < 6) w.push(`Pro Position stehen nur ca. ${fmt(perPos)} ${q} zur Verfügung (Max. Positionsgrösse ${fmt(s.limits.max_position_pct * 100, 0)} % von ${fmt(budget)}). Binance verlangt mind. ca. 5 ${q}, Kaufsignale werden sonst übersprungen.`);
   const alts = draft.filter(x => !["BTCUSDT", "ETHUSDT"].includes(x));
-  if (alts.length) w.push(`Altcoins (${alts.map(x => x.replace(/USDT$/, "")).join(", ")}) schwanken stärker. Im Backtest 2020–2026 wurden die Ergebnisse mit 5–8 Coins deutlich schlechter (Rückgang bis −50% statt −17% mit BTC + ETH). Der Bot ist dafür nicht optimiert.`);
-  if (draft.length > s.limits.max_open_positions) w.push(`Der Bot hält höchstens ${s.limits.max_open_positions} Position(en) gleichzeitig (MAX_OPEN_POSITIONS). Bei ${draft.length} Coins nimmt er das erste Kaufsignal, die anderen werden übersprungen, solange das Maximum erreicht ist.`);
+  if (alts.length > 2) w.push(`${alts.length} Altcoins (${alts.map(short).join(", ")}) schwanken stark. Im Backtest 2020–2026 wurden Körbe mit 5–8 Coins deutlich schlechter (Rückgang bis −50 % statt −17 % mit BTC + ETH). Der Bot ist dafür nicht optimiert.`);
+  else if (alts.length) w.push(`Altcoins (${alts.map(short).join(", ")}) schwanken stärker als BTC und ETH. Im Backtest (Sep 2020 bis Nov 2026, je 75 ${q}, mit Gebühren) brachte Spot BTC+ETH plus Futures SOL+ADA mehr als nur Spot BTC+ETH, aber auch einen grösseren Rückgang (−22 % statt −17 %). Vergangene Ergebnisse sagen nichts über die Zukunft.`);
+  if (draft.length > s.limits.max_open_positions) w.push(`Der Bot hält in diesem Bereich höchstens ${s.limits.max_open_positions} Position(en) gleichzeitig. Bei ${draft.length} Coins nimmt er das erste Signal, die anderen werden übersprungen, solange das Maximum erreicht ist.`);
   $("coinWarn").innerHTML = w.map(t => `<div class="warnbox">⚠️ ${t}</div>`).join("") +
     (dirty ? `<div class="infobox">Änderung noch nicht gespeichert. Nach dem Speichern gilt sie ab der nächsten Prüfung (innerhalb von 30 s), ohne Neustart.</div>` : "");
 }
 $("coinChips").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (!b || b.closest(".locked")) return;
-  draft = draft.filter(x => x !== b.dataset.rm); renderCoins(state); });
+  drafts[curM] = draft.filter(x => x !== b.dataset.rm); renderCoins(V()); });
 $("coinInput").addEventListener("focus", loadPairs);
 $("addCoin").onsubmit = async e => {
   e.preventDefault(); await loadPairs();
   let v = $("coinInput").value.trim().toUpperCase(); if (!v) return;
   if (!v.endsWith("USDT")) v += "USDT";
-  if (pairs.length && !pairs.includes(v)) { $("coinMsg").textContent = `${v} gibt es bei Binance nicht als Spot-Paar.`; return; }
-  if (!draft.includes(v)) draft.push(v); $("coinInput").value = ""; $("coinMsg").textContent = ""; renderCoins(state);
+  const pl = pairs[curM] || [];
+  if (pl.length && !pl.includes(v)) { $("coinMsg").textContent = `${v} gibt es bei Binance nicht als ${MNAME[curM]}-Paar.`; return; }
+  const o = otherArea(v);
+  if (o) { $("coinMsg").textContent = `${short(v)} ist schon im Bereich ${MNAME[o]}. Ein Coin kann nur in einem Bereich sein.`; return; }
+  if (!draft.includes(v)) drafts[curM] = [...draft, v]; $("coinInput").value = ""; $("coinMsg").textContent = ""; renderCoins(V());
 };
 $("saveCoins").onclick = async () => {
-  const r = await fetch("/api/symbols", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ symbols: draft }) });
+  const m = curM;
+  const r = await fetch("/api/symbols", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ market: m, symbols: drafts[m] }) });
   const j = await r.json();
-  if (r.ok) { $("coinMsg").textContent = "Gespeichert ✓"; draft = null; refresh(); } else $("coinMsg").textContent = j.detail || "Fehler";
+  if (r.ok) { $("coinMsg").textContent = "Gespeichert ✓"; drafts[m] = null; await refresh(); } else $("coinMsg").textContent = j.detail || "Fehler";
 };
 
 // ---- software update ----

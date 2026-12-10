@@ -3,6 +3,16 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.0.0 – 10.12.2026
+- Neu: Spot und Futures laufen gleichzeitig als zwei getrennte Bereiche. Jeder hat eigene Coins, eigenes Kapital, eigene Einstellungen und einen eigenen Ein/Aus-Schalter
+- Ein Coin kann nur in einem Bereich sein, damit der Bot nie doppelt oder gegen sich selbst wettet (z. B. BTC und ETH im Spot, SOL und ADA in Futures)
+- Kapital pro Bereich im Dashboard einstellbar, z. B. 50 USDT für Futures, auch wenn mehr im Wallet liegt
+- Neues Dashboard mit Seiten: Übersicht, Märkte, Wallet, Einstellungen (mit Updates) und Bot & Log. Auf dem Handy als Leiste unten
+- Jede Einstellung ist erklärt, mit Beispielen in USDT für dein Konto, und eine Vorschau zeigt, wie gross der nächste Trade wäre und ob Binance ihn annimmt
+- Warnungen bei zu kleinem Kapital für das Binance-Minimum, bei Altcoins und wenn ein einziger Verlust schon eine Notbremse auslöst
+- Deine bisherigen Futures-Positionen, Trades und Einstellungen werden beim Update automatisch in den neuen Futures-Bereich übernommen. Der Spot-Bereich startet ausgeschaltet
+- Tageslimit und Max. Rückgang gelten jetzt pro Bereich. Pausieren und Notstopp wirken auf beide
+
 ## 1.5.1 – 10.12.2026
 - Behoben: Das Update per Knopfdruck brach auf der Synology mit „File exists: '/app/dashboard'“ ab. Ordner werden jetzt Datei für Datei überschrieben statt gelöscht
 - Schlägt das Kopieren mittendrin fehl, stellt das Update die alten Dateien sofort wieder her

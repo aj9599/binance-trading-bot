@@ -36,7 +36,7 @@ def test_coin_selection(tmp_path):
     assert c.post("/api/symbols", json={"symbols": []}, headers=h).status_code == 400
     r = c.post("/api/symbols", json={"symbols": ["btcusdt", "SHIBUSDT"]}, headers=h)
     assert r.status_code == 200 and st.get("symbols") == ["BTCUSDT", "SHIBUSDT"]
-    assert c.get("/api/status", headers=h).json()["symbols"] == ["BTCUSDT", "SHIBUSDT"]
+    assert c.get("/api/status", headers=h).json()["markets"]["spot"]["symbols"] == ["BTCUSDT", "SHIBUSDT"]
 
 
 def test_removed_coin_position_still_managed(tmp_path):

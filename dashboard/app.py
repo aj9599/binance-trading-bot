@@ -7,7 +7,7 @@ from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
 from fastapi.responses import FileResponse, HTMLResponse
 from pydantic import BaseModel
 
-from bot import settings as bot_settings
+from bot import areas, settings as bot_settings
 from bot.config import Settings
 from bot.store import Store
 from bot.version import __version__
@@ -29,29 +29,67 @@ MAX_COINS = 10
 
 
 def _show(key, v):
-    if key == "market":
-        return "Futures" if v == "futures" else "Spot"
     if key == "allow_short":
         return "ja" if v else "nein"
     if key == "leverage":
         return f"{v}x"
+    if key == "max_capital":
+        return "alles" if not v else f"{v:g} USDT"
     if isinstance(v, float):
         return f"{v * 100:g} %"
     return str(v)
 
 
-def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None, engine=None) -> FastAPI:
+def _upnl(p, px):
+    if (p.get("side") or "long") == "short":   # futures short: profit when the price falls
+        return (p["entry"] - px) * p["qty"] - max(0.0, p["cost"] - p["qty"] * p["entry"])
+    return p["qty"] * px - p["cost"]
+
+
+def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engines=None, cfgs=None) -> FastAPI:
+    """stores/engines/cfgs: one per area ("spot", "futures"). A single Store is treated as
+    the area named by cfg.market (used by small tests and dashboard-only runs)."""
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
-    bot_settings.remember_env(cfg)
+    if isinstance(stores, Store):
+        stores = {cfg.market: stores}
+    engines = engines or {}
+    cfgs = dict(cfgs or {})
+    for m in stores:
+        if m not in cfgs:
+            cfgs[m] = engines[m].cfg if m in engines else areas.area_cfg(cfg, m)
+            if m not in engines:
+                bot_settings.apply(cfgs[m], stores[m])
+        bot_settings.remember_env(cfgs[m])
+    main = stores.get("spot") or next(iter(stores.values()))   # update status lives here
+    MKTS = [m for m in areas.MARKETS if m in stores]
 
-    def client():
-        """The bot's current Binance client (it changes when the market is switched)."""
-        return engine.ex if engine is not None else ex
+    def market_of(m: str | None) -> str:
+        m = (m or MKTS[0]).lower()
+        if m not in stores:
+            raise HTTPException(400, "Unbekannter Bereich (spot oder futures).")
+        return m
 
-    def price(symbol):
-        if price_fn and engine is None:
+    def client(m):
+        if m in engines:
+            return engines[m].ex
+        return ex if m == cfg.market else None
+
+    def price(m, symbol):
+        if price_fn and m not in engines:
             return price_fn(symbol)
-        return client().price(symbol)
+        return client(m).price(symbol)
+
+    def symbols(m):
+        s = stores[m].get("symbols")
+        return cfgs[m].symbols if s is None else s
+
+    def active(m):
+        a = stores[m].get("active")
+        return (m == cfg.market) if a is None else bool(a)
+
+    def in_use(m):
+        """Area that counts for totals: switched on, or still holding a position."""
+        return active(m) or bool(stores[m].positions())
 
     def ok(token: str) -> bool:
         return hmac.compare_digest(token or "", cfg.dashboard_token)
@@ -85,129 +123,202 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
         response.delete_cookie(COOKIE)
         return {"ok": True}
 
-    @app.get("/api/status", dependencies=[Depends(auth)])
-    def status():
+    def area_status(m):
+        c, st = cfgs[m], stores[m]
         positions = []
-        for s, p in store.positions().items():
+        for s, p in st.positions().items():
             try:
-                px = price(s) if client() is not None or price_fn else p["entry"]
+                px = price(m, s) if client(m) is not None or price_fn else p["entry"]
             except Exception:
                 px = p["entry"]
-            side = p.get("side") or "long"
-            if side == "short":   # futures short: profit when the price falls
-                upnl = (p["entry"] - px) * p["qty"] - max(0.0, p["cost"] - p["qty"] * p["entry"])
-            else:
-                upnl = p["qty"] * px - p["cost"]
-            positions.append(p | {"side": side, "price": px, "value": p["qty"] * px, "upnl": upnl,
+            upnl = _upnl(p, px)
+            positions.append(p | {"side": p.get("side") or "long", "market": m, "price": px,
+                                  "value": p["qty"] * px, "upnl": upnl,
                                   "upnl_pct": upnl / p["cost"] * 100 if p["cost"] else 0})
-        sells = store.q("SELECT pnl FROM trades WHERE pnl IS NOT NULL")   # closed trades, long or short
+        sells = st.q("SELECT pnl FROM trades WHERE pnl IS NOT NULL")   # closed trades, long or short
         wins = [t for t in sells if (t["pnl"] or 0) > 0]
-        eq = store.get("last_equity", 0) or 0
-        first = store.q("SELECT equity FROM equity ORDER BY ts LIMIT 1")
-        start = first[0]["equity"] if first else eq
-        day_start = store.get("day_start_equity") or eq
-        hb = store.get("heartbeat")
+        eq = st.get("last_equity", 0) or 0
+        day_start = st.get("day_start_equity") or eq
+        realized = sum(t["pnl"] or 0 for t in sells)
+        open_pnl = sum(p["upnl"] for p in positions)
+        total = realized + open_pnl
+        hb = st.get("heartbeat")
         return {
-            "version": __version__, "mode": cfg.mode, "symbols": store.get("symbols") or cfg.symbols, "interval": cfg.interval,
-            "enabled": bool(store.get("enabled")), "paused_reason": store.get("paused_reason"),
+            "market_type": m, "name": areas.NAMES[m], "active": active(m), "in_use": in_use(m),
+            "symbols": symbols(m),
+            "enabled": bool(st.get("enabled")), "paused_reason": st.get("paused_reason"),
             "heartbeat_age": time.time() - hb if hb else None,
-            "equity": eq, "start_equity": start, "total_pnl": eq - start,
-            "day_pnl": eq - day_start, "realized_pnl": sum(t["pnl"] or 0 for t in sells),
-            "closed_trades": len(sells), "win_rate": len(wins) / len(sells) * 100 if sells else None,
-            "peak_equity": store.get("peak_equity") or eq,
+            # total = what the bot's trades made (closed + open), so changing the budget or moving
+            # money between wallets is not shown as a gain or a loss
+            "equity": eq, "start_equity": eq - total, "total_pnl": total, "open_pnl": open_pnl,
+            "day_pnl": eq - day_start, "realized_pnl": realized,
+            "closed_trades": len(sells), "wins": len(wins),
+            "win_rate": len(wins) / len(sells) * 100 if sells else None,
+            "peak_equity": st.get("peak_equity") or eq,
             "positions": positions,
-            "account": store.get("account"), "market": store.get("market") or {},
-            "connection": store.get("connection"), "max_capital": cfg.max_capital,
-            "quote_asset": cfg.quote_asset,
-            "market_type": cfg.market, "leverage": cfg.leverage if cfg.futures else 1, "shorts": cfg.shorts,
-            "limits": vars(cfg.risk),
-            "settings": bot_settings.effective(cfg, store), "active": bot_settings.current(cfg),
-            "env_settings": cfg.env_defaults,
-            "settings_saved": store.get("settings") or {},
+            "account": st.get("account"), "market": st.get("market") or {},
+            "connection": st.get("connection"), "max_capital": c.max_capital,
+            "leverage": c.leverage if c.futures else 1, "shorts": c.shorts,
+            "limits": vars(c.risk),
+            "settings": bot_settings.effective(c, st), "applied": bot_settings.current(c),
+            "env_settings": c.env_defaults, "settings_saved": st.get("settings") or {},
+        }
+
+    @app.get("/api/status", dependencies=[Depends(auth)])
+    def status():
+        mk = {m: area_status(m) for m in MKTS}
+        used = [a for a in mk.values() if a["in_use"]]
+        closed = sum(a["closed_trades"] for a in mk.values())
+        wins = sum(a["wins"] for a in mk.values())
+        conns = [a["connection"] for a in used if a["connection"]]
+        ages = [a["heartbeat_age"] for a in mk.values() if a["heartbeat_age"] is not None]
+        tot = lambda k: sum(a[k] for a in used)
+        return {
+            "version": __version__, "mode": cfg.mode, "interval": cfg.interval, "quote_asset": cfg.quote_asset,
+            "enabled": all(a["enabled"] for a in used) if used else bool(main.get("enabled")),
+            "paused_reason": next((a["paused_reason"] for a in used if a["paused_reason"]), None),
+            "heartbeat_age": min(ages) if ages else None,
+            "connection": next((c for c in conns if not c.get("ok")), conns[0] if conns else None),
+            "equity": tot("equity"), "start_equity": tot("start_equity"), "total_pnl": tot("total_pnl"),
+            "open_pnl": tot("open_pnl"), "day_pnl": tot("day_pnl"),
+            "realized_pnl": sum(a["realized_pnl"] for a in mk.values()),
+            "closed_trades": closed, "win_rate": wins / closed * 100 if closed else None,
+            "positions": [p for a in mk.values() for p in a["positions"]],
+            "markets": mk,
         }
 
     @app.get("/api/equity", dependencies=[Depends(auth)])
-    def equity(limit: int = 5000):
-        rows = store.q("SELECT ts, equity FROM equity ORDER BY ts DESC LIMIT ?", (limit,))
-        return rows[::-1]
+    def equity(market: str = "all", limit: int = 5000):
+        """Equity over time for one area, or the sum of the areas in use (each carried forward)."""
+        if market != "all":
+            m = market_of(market)
+            return stores[m].q("SELECT ts, equity FROM equity ORDER BY ts DESC LIMIT ?", (limit,))[::-1]
+        rows = sorted((r["ts"], m, r["equity"]) for m in MKTS if in_use(m)
+                      for r in stores[m].q("SELECT ts, equity FROM equity ORDER BY ts DESC LIMIT ?", (limit,)))
+        last, out = {}, []
+        for ts, m, e in rows:
+            last[m] = e
+            out.append({"ts": ts, "equity": sum(last.values())})
+        return out[-limit:]
+
+    def merged(sql_tail, limit):
+        rows = [r | {"market": m} for m in MKTS for r in stores[m].q(sql_tail, (limit,))]
+        return sorted(rows, key=lambda r: -r["ts"])[:limit]
 
     @app.get("/api/trades", dependencies=[Depends(auth)])
     def trades(limit: int = 200):
-        return store.q("SELECT * FROM trades ORDER BY ts DESC LIMIT ?", (limit,))
+        return merged("SELECT * FROM trades ORDER BY ts DESC LIMIT ?", limit)
 
     @app.get("/api/events", dependencies=[Depends(auth)])
     def events(limit: int = 100):
-        return store.q("SELECT * FROM events ORDER BY id DESC LIMIT ?", (limit,))
+        return merged("SELECT * FROM events ORDER BY id DESC LIMIT ?", limit)
 
     @app.get("/api/pairs", dependencies=[Depends(auth)])
-    def pairs():
-        """Tradable spot pairs against the quote asset, for the coin picker."""
-        if client() is None:
+    def pairs(market: str = None):
+        """Tradable pairs against the quote asset in this area, for the coin picker."""
+        m = market_of(market)
+        if client(m) is None:
             return []
         try:
-            return sorted(client().spot_pairs(cfg.quote_asset))
+            return sorted(client(m).spot_pairs(cfg.quote_asset))
         except Exception as e:
             raise HTTPException(502, f"Binance nicht erreichbar: {e}")
 
     class Symbols(BaseModel):
         symbols: list[str]
+        market: str | None = None
 
     @app.post("/api/symbols", dependencies=[Depends(auth)])
     def set_symbols(body: Symbols):
+        m = market_of(body.market)
         wanted = list(dict.fromkeys(s.strip().upper() for s in body.symbols if s.strip()))
-        if not wanted:
-            raise HTTPException(400, "Mindestens ein Coin nötig.")
+        if not wanted and active(m):
+            raise HTTPException(400, "Mindestens ein Coin nötig, solange der Bereich eingeschaltet ist.")
         if len(wanted) > MAX_COINS:
             raise HTTPException(400, f"Höchstens {MAX_COINS} Coins.")
-        if client() is not None:
-            valid = client().spot_pairs(cfg.quote_asset)
+        for o in MKTS:
+            if o == m:
+                continue
+            taken = [s for s in wanted if s in symbols(o) or s in stores[o].positions()]
+            if taken:
+                raise HTTPException(400, f"{', '.join(taken)} ist schon im Bereich {areas.NAMES[o]}. "
+                                         f"Ein Coin kann nur in einem Bereich sein, sonst wettet der Bot doppelt "
+                                         f"(oder gegen sich selbst).")
+        if client(m) is not None:
+            try:
+                valid = client(m).spot_pairs(cfg.quote_asset)
+            except Exception as e:
+                raise HTTPException(502, f"Binance nicht erreichbar: {e}")
             bad = [s for s in wanted if s not in valid]
             if bad:
-                raise HTTPException(400, f"Bei Binance nicht handelbar gegen {cfg.quote_asset}: {', '.join(bad)}")
+                raise HTTPException(400, f"Bei Binance {areas.NAMES[m]} nicht handelbar gegen "
+                                         f"{cfg.quote_asset}: {', '.join(bad)}")
         elif any(not s.endswith(cfg.quote_asset) for s in wanted):
             raise HTTPException(400, f"Nur Paare gegen {cfg.quote_asset}.")
-        old = store.get("symbols") or cfg.symbols
-        store.set("symbols", wanted)
-        store.log(f"Coins im Dashboard geändert: {', '.join(old)} → {', '.join(wanted)}")
-        return {"symbols": wanted}
+        old = symbols(m)
+        stores[m].set("symbols", wanted)
+        stores[m].log(f"Coins im Dashboard geändert: {', '.join(old) or 'keine'} → {', '.join(wanted) or 'keine'}")
+        return {"symbols": wanted, "market": m}
+
+    class AreaToggle(BaseModel):
+        market: str
+        active: bool
+
+    @app.post("/api/markets", dependencies=[Depends(auth)])
+    def toggle_area(body: AreaToggle):
+        m = market_of(body.market)
+        st = stores[m]
+        if body.active and not symbols(m):
+            raise HTTPException(400, f"Zuerst Coins für {areas.NAMES[m]} auswählen.")
+        if body.active == active(m):
+            return {"market": m, "active": body.active}
+        st.set("active", body.active)
+        if body.active:
+            for key in ("peak_equity", "day", "day_start_equity"):   # fresh risk baselines
+                st.set(key, None)
+            st.log(f"Bereich {areas.NAMES[m]} im Dashboard eingeschaltet.")
+        else:
+            extra = " Offene Positionen werden weiter mit Stop-Loss verwaltet, bis sie geschlossen sind." \
+                if st.positions() else ""
+            st.log(f"Bereich {areas.NAMES[m]} im Dashboard ausgeschaltet: keine neuen Trades.{extra}")
+        return {"market": m, "active": body.active}
 
     @app.post("/api/settings", dependencies=[Depends(auth)])
-    def save_settings(body: dict):
+    def save_settings(body: dict, market: str = None):
+        m = market_of(market or body.pop("market", None))
+        c, st = cfgs[m], stores[m]
         try:
             new = bot_settings.validate(body)
         except ValueError as e:
             raise HTTPException(400, str(e))
-        if "market" in new and new["market"] != bot_settings.effective(cfg, store)["market"] and store.positions():
-            raise HTTPException(409, "Umschalten geht erst, wenn keine Position mehr offen ist "
-                                     "(warten, bis der Bot verkauft hat, oder Notstopp).")
-        old = bot_settings.effective(cfg, store)
-        store.set("settings", (store.get("settings") or {}) | new)
-        if engine is None:             # dashboard-only: nothing else will apply it
-            bot_settings.apply(cfg, store)
+        old = bot_settings.effective(c, st)
+        st.set("settings", (st.get("settings") or {}) | new)
+        if m not in engines:             # dashboard-only: nothing else will apply it
+            bot_settings.apply(c, st)
         changes = [f"{bot_settings.LABELS[k]} {_show(k, old[k])} → {_show(k, v)}" for k, v in new.items() if old[k] != v]
         if changes:
-            store.log("Einstellungen im Dashboard geändert: " + ", ".join(changes))
-        return {"settings": bot_settings.effective(cfg, store)}
+            st.log("Einstellungen im Dashboard geändert: " + ", ".join(changes))
+        return {"settings": bot_settings.effective(c, st), "market": m}
 
     @app.delete("/api/settings", dependencies=[Depends(auth)])
-    def reset_settings():
-        if cfg.env_defaults["market"] != bot_settings.effective(cfg, store)["market"] and store.positions():
-            raise HTTPException(409, "Umschalten geht erst, wenn keine Position mehr offen ist.")
-        store.set("settings", {})
-        if engine is None:
-            bot_settings.apply(cfg, store)
-        store.log("Einstellungen auf die Werte aus der .env zurückgesetzt.")
-        return {"settings": bot_settings.effective(cfg, store)}
+    def reset_settings(market: str = None):
+        m = market_of(market)
+        c, st = cfgs[m], stores[m]
+        st.set("settings", {})
+        if m not in engines:
+            bot_settings.apply(c, st)
+        st.log("Einstellungen auf die Werte aus der .env zurückgesetzt.")
+        return {"settings": bot_settings.effective(c, st), "market": m}
 
     @app.get("/api/update", dependencies=[Depends(auth)])
     def update_check(force: bool = False):
         if updater is None:
-            return {"configured": False, "installed": {"sha": None}, "status": store.get("update_status")}
+            return {"configured": False, "installed": {"sha": None}, "status": main.get("update_status")}
         try:
             info = updater.check(force=force)
         except Exception as e:
             info = {"configured": True, "error": str(e), "installed": updater.installed()}
-        return info | {"status": store.get("update_status")}
+        return info | {"status": main.get("update_status")}
 
     @app.post("/api/update", dependencies=[Depends(auth)])
     def update_install():
@@ -217,24 +328,32 @@ def create_app(cfg: Settings, store: Store, price_fn=None, ex=None, updater=None
             updater.install_async()
         except RuntimeError as e:
             raise HTTPException(409, str(e))
-        store.log("Update im Dashboard gestartet.")
+        main.log("Update im Dashboard gestartet.")
         return {"ok": True}
 
     class Toggle(BaseModel):
         enabled: bool
+        market: str | None = None
 
     @app.post("/api/bot", dependencies=[Depends(auth)])
     def toggle(body: Toggle):
-        store.set("enabled", body.enabled)
-        if body.enabled:
-            store.set("peak_equity", store.get("last_equity"))  # fresh drawdown baseline
-        store.log(f"Bot im Dashboard {'gestartet' if body.enabled else 'pausiert'}.")
+        """Pause/start trading. Without a market: both areas."""
+        for m in ([market_of(body.market)] if body.market else MKTS):
+            st = stores[m]
+            st.set("enabled", body.enabled)
+            if body.enabled:
+                st.set("peak_equity", st.get("last_equity"))  # fresh drawdown baseline
+            st.log(f"Bot im Dashboard {'gestartet' if body.enabled else 'pausiert'}.")
         return {"enabled": body.enabled}
 
     @app.post("/api/kill", dependencies=[Depends(auth)])
     def kill():
-        store.set("kill_requested", True)
-        store.log("Notstopp im Dashboard gedrückt.", "warn")
+        for m in MKTS:
+            if in_use(m):
+                stores[m].set("kill_requested", True)
+                stores[m].log("Notstopp im Dashboard gedrückt.", "warn")
+            else:
+                stores[m].set("enabled", False)
         return {"ok": True}
 
     return app
