@@ -101,7 +101,8 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
 
     @app.get("/", response_class=HTMLResponse)
     def index():
-        return PAGE
+        # no-cache: the iPhone home-screen app must not keep an old page after an update
+        return HTMLResponse(PAGE, headers={"Cache-Control": "no-cache"})
 
     for route, (file, media) in STATIC.items():
         app.add_api_route(f"/{route}", (lambda f=file, m=media: FileResponse(HERE / f, media_type=m,
