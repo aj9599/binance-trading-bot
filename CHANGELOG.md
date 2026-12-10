@@ -3,6 +3,14 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.1.0 – 10.12.2026
+- Neu: Unter „Märkte“ hat jeder Coin ein Kerzendiagramm (4-Stunden-Kerzen der letzten rund 25 Tage, auf dem Handy rund 15 Tage)
+- Im Diagramm: die Linien EMA20, EMA50 und EMA200, auf die der Bot schaut, Kreise bei frischen Kauf-/Short-Signalen und Dreiecke/Rauten bei den eigenen Ein- und Ausstiegen des Bots
+- Bei einer offenen Position zeigen gestrichelte Linien den Einstiegspreis und den aktuellen Stop-Loss
+- Mit der Maus oder dem Finger über eine Kerze fahren zeigt Datum, Kurse und Linienwerte dieser Kerze
+- Die Kerzen werden alle 5 Minuten neu geladen
+- Behoben: In der iPhone-App (Home-Bildschirm) wirkten Kopfzeile und Menü unten unscharf. Der Weichzeichner liegt jetzt nur noch hinter den Knöpfen statt auf ihnen
+
 ## 2.0.3 – 10.12.2026
 - Neue Symbole im Menü und bei den Coin-Signalen (Lucide-Icons statt Emojis), auf jedem Gerät gleich scharf
 - Handy: Die Kopfzeile mit Pausieren und Notstopp passt wieder in eine Zeile

@@ -54,3 +54,14 @@ def test_removed_coin_position_still_managed(tmp_path):
         if not st.positions():
             break
     assert not st.positions(), "BTC position should still be closed by stop or signal"
+
+
+def test_candles_with_lines_and_trades(tmp_path):
+    c, st, cfg, ex = client(tmp_path)
+    eng = Engine(cfg, st, ex)
+    eng.step()
+    while not st.positions():
+        ex.advance(); eng.step()
+    r = c.get("/api/candles?symbol=btcusdt&limit=100", headers={"X-Token": "tok"}).json()
+    assert len(r["candles"]) == 100 and {"o", "h", "l", "c", "f", "s", "tr", "sig"} <= set(r["candles"][-1])
+    assert r["position"]["stop"] > 0 and r["trades"] and r["labels"]["trend"] == "EMA200"

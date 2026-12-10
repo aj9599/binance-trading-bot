@@ -10,6 +10,7 @@ from pydantic import BaseModel
 from bot import areas, settings as bot_settings
 from bot.config import Settings
 from bot.store import Store
+from bot.strategy import add_indicators
 from bot.version import __version__
 
 HERE = Path(__file__).parent
@@ -212,6 +213,40 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
     @app.get("/api/events", dependencies=[Depends(auth)])
     def events(limit: int = 100):
         return merged("SELECT * FROM events ORDER BY id DESC LIMIT ?", limit)
+
+    candle_cache = {}
+
+    @app.get("/api/candles", dependencies=[Depends(auth)])
+    def candles(symbol: str, market: str = None, limit: int = 150):
+        """Candles with the bot's EMA lines, its signals and its own trades, for the chart per coin."""
+        m = market_of(market)
+        symbol, limit = symbol.upper(), max(30, min(limit, 400))
+        key = (m, symbol)
+        hit = candle_cache.get(key)
+        if hit and time.time() - hit[0] < 60:
+            df = hit[1]
+        else:
+            if client(m) is None:
+                raise HTTPException(503, "Keine Verbindung zu Binance.")
+            try:
+                df = add_indicators(client(m).klines(symbol, cfg.interval, 500), cfgs[m].strategy)
+            except Exception as e:
+                raise HTTPException(502, f"Kerzen nicht lesbar: {e}")
+            candle_cache[key] = (time.time(), df)
+        d = df.tail(limit)
+        shorts = cfgs[m].shorts
+        rows = [{"t": r.time.timestamp(), "o": r.open, "h": r.high, "l": r.low, "c": r.close,
+                 "f": r.ema_fast, "s": r.ema_slow, "tr": r.ema_trend,
+                 "sig": "long" if r.entry_signal else "short" if shorts and r.short_signal else None}
+                for r in d.itertuples()]
+        t0 = rows[0]["t"] if rows else 0
+        trades = stores[m].q("SELECT side, price, pnl, reason, ts FROM trades WHERE symbol=? AND ts>=? ORDER BY ts",
+                             (symbol, t0))
+        p = stores[m].positions().get(symbol)
+        sp = cfgs[m].strategy
+        return {"symbol": symbol, "market": m, "interval": cfg.interval, "candles": rows, "trades": trades,
+                "position": {"side": p.get("side") or "long", "entry": p["entry"], "stop": p["stop"]} if p else None,
+                "labels": {"fast": f"EMA{sp.fast}", "slow": f"EMA{sp.slow}", "trend": f"EMA{sp.trend}"}}
 
     @app.get("/api/pairs", dependencies=[Depends(auth)])
     def pairs(market: str = None):
