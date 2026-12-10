@@ -4,6 +4,8 @@ Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funkti
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
 ## 2.0.3 – 10.12.2026
+- Neue Symbole im Menü und bei den Coin-Signalen (Lucide-Icons statt Emojis), auf jedem Gerät gleich scharf
+- Handy: Die Kopfzeile mit Pausieren und Notstopp passt wieder in eine Zeile
 - Neu: Nach „Update installieren“ zeigt ein Fenster jeden Schritt (Herunterladen, Prüfen, Installieren, Neustart) und lädt die Seite danach von selbst neu
 - Behoben: Eine alte Fehlermeldung konnte die Fortschrittsanzeige sofort beenden, deshalb war während des Updates nichts zu sehen
 - Gleiche Binance-Fehler werden nur noch alle 10 Minuten ins Log geschrieben statt alle 30 Sekunden. Bei „Invalid API-key, IP, or permissions“ im Futures-Bereich steht dabei ein Hinweis, was zu prüfen ist

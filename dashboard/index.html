@@ -197,7 +197,11 @@
                   text-decoration: none; font-size: 14px; font-weight: 600; position: relative; }
   nav.tabsnav a:hover { background: var(--surface-2); color: var(--text-primary); }
   nav.tabsnav a.on { background: var(--surface-2); color: var(--text-primary); box-shadow: inset 0 0 0 1px var(--border); }
-  nav.tabsnav a .ic { font-size: 16px; }
+  nav.tabsnav a .ic { display: inline-flex; }
+  svg.lu { width: 18px; height: 18px; flex: none; }
+  nav.tabsnav a.on svg.lu { color: #8cc0ff; }
+  .state .ic svg.lu { width: 20px; height: 20px; margin-top: 1px; }
+  .state.hold .ic { color: var(--good); } .state.wait .ic { color: #8cc0ff; } .state.off .ic { color: var(--warning); }
   nav.tabsnav a .badge { position: absolute; top: 5px; right: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--good); display: none; }
   .page { display: none; gap: 18px; } .page.on { display: grid; }
   .pagehead { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin: 2px 2px -4px; }
@@ -291,7 +295,7 @@
                   padding: 6px 4px calc(6px + env(safe-area-inset-bottom)); border-top: 1px solid var(--hair); background: rgba(13,15,20,.92); z-index: 10; }
     nav.tabsnav a { flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; flex: 1; justify-content: center; }
     nav.tabsnav a.on { box-shadow: none; background: transparent; color: #8cc0ff; }
-    nav.tabsnav a .ic { font-size: 20px; }
+    nav.tabsnav a .ic svg.lu { width: 22px; height: 22px; }
     main { padding-bottom: calc(90px + env(safe-area-inset-bottom)) !important; }
     .savebar { bottom: calc(76px + env(safe-area-inset-bottom)); }
     .mcards { grid-template-columns: 1fr; }
@@ -301,6 +305,7 @@
   @media (max-width: 600px) {
     header { padding: calc(10px + env(safe-area-inset-top)) 14px 10px; gap: 8px; }
     .brand span.t { display: none; }
+    .brand .vtag { display: none; } header .pill { padding: 5px 9px; font-size: 12px; }
     header button { padding: 7px 10px; font-size: 12px; }
     header .spacer { display: none; } header { justify-content: space-between; }
     main { padding: 14px 12px 40px; gap: 14px; }
@@ -324,11 +329,11 @@
 </header>
 
 <nav class="tabsnav" id="nav">
-  <a href="#uebersicht" data-p="uebersicht"><span class="ic">🏠</span>Übersicht</a>
-  <a href="#maerkte" data-p="maerkte"><span class="ic">📈</span>Märkte</a>
-  <a href="#wallet" data-p="wallet"><span class="ic">👛</span>Wallet</a>
-  <a href="#einstellungen" data-p="einstellungen"><span class="ic">⚙️</span>Einstellungen<i class="badge" id="navUpd"></i></a>
-  <a href="#bot" data-p="bot"><span class="ic">🛠</span>Bot &amp; Log</a>
+  <a href="#uebersicht" data-p="uebersicht"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Übersicht</a>
+  <a href="#maerkte" data-p="maerkte"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></svg></span>Märkte</a>
+  <a href="#wallet" data-p="wallet"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>Wallet</a>
+  <a href="#einstellungen" data-p="einstellungen"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>Einstellungen<i class="badge" id="navUpd"></i></a>
+  <a href="#bot" data-p="bot"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>Bot &amp; Log</a>
 </nav>
 
 <main>
@@ -486,6 +491,14 @@ const dt = (ts, opt) => new Date(ts * 1000).toLocaleString(LOC, opt || { day: "n
 const ago = ts => { if (!ts) return "nie"; const s = Math.round(Date.now() / 1000 - ts); return s < 90 ? `vor ${s} s` : s < 5400 ? `vor ${Math.round(s / 60)} min` : `vor ${Math.round(s / 3600)} h`; };
 const esc = s => String(s ?? "").replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
 const COIN_COLORS = { BTC: "#f7931a", ETH: "#8c9eff", SOL: "#14f195", BNB: "#f3ba2f", XRP: "#c9d1d9", ADA: "#5b8def", DOGE: "#c2a633", LINK: "#4a7dff", USDT: "#26a17b", USDC: "#2775ca" };
+// Icons: Lucide (lucide.dev, ISC license), inlined so the dashboard works without internet
+const LU = {
+  up: '<polyline points="22 7 13.5 15.5 8.5 10.5 2 17"/><polyline points="16 7 22 7 22 13"/>',
+  down: '<polyline points="22 17 13.5 8.5 8.5 13.5 2 7"/><polyline points="16 17 22 17 22 11"/>',
+  wait: '<path d="M5 22h14"/><path d="M5 2h14"/><path d="M17 22v-4.172a2 2 0 0 0-.586-1.414L12 12l-4.414 4.414A2 2 0 0 0 7 17.828V22"/><path d="M7 2v4.172a2 2 0 0 0 .586 1.414L12 12l4.414-4.414A2 2 0 0 0 17 6.172V2"/>',
+  pause: '<rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/>',
+};
+const lu = n => `<svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LU[n]}</svg>`;
 const MK = ["spot", "futures"], MNAME = { spot: "Spot", futures: "Futures" };
 let curM = null;
 const mtag = m => m ? `<span class="mtag ${m}">${MNAME[m].toUpperCase()}</span>` : "";
@@ -608,13 +621,13 @@ function renderSignals(s) {
     let state, conds;
     if (m.in_position && m.side === "short") {
       const stopDist = m.stop ? (m.stop / m.price - 1) * 100 : null;
-      state = `<div class="state hold"><span class=ic>📉</span><div><b>Short offen – der Bot hält</b>Eröffnet zu ${fmt(m.entry)}. Gewinn, wenn der Kurs fällt. Er schliesst automatisch, sobald eine der Bedingungen unten eintritt.</div></div>`;
+      state = `<div class="state hold"><span class=ic>${lu("down")}</span><div><b>Short offen – der Bot hält</b>Eröffnet zu ${fmt(m.entry)}. Gewinn, wenn der Kurs fällt. Er schliesst automatisch, sobald eine der Bedingungen unten eintritt.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot schliesst den Short, wenn…</li>
         ${li(false, `der Kurs auf den Stop-Loss bei ${fmt(m.stop)} steigt`, `aktuell ${stopDist == null ? "–" : stopDist.toFixed(1) + "%"} darunter · der Stop liegt direkt bei Binance und wird bei fallenden Kursen nachgezogen`)}
         ${li(false, `${L.fast} über ${L.slow} kreuzt (Trend dreht)`, `${L.fast} liegt ${pct(m.fast_gap_pct)} zur ${L.slow}`)}</ul>`;
     } else if (m.in_position) {
       const stopDist = m.stop ? (m.price / m.stop - 1) * 100 : null;
-      state = `<div class="state hold"><span class=ic>📈</span><div><b>${fut ? "Long offen" : "Position offen"} – der Bot hält</b>${fut ? "Eröffnet" : "Gekauft"} zu ${fmt(m.entry)}. Er ${fut ? "schliesst" : "verkauft"} automatisch, sobald eine der Bedingungen unten eintritt.</div></div>`;
+      state = `<div class="state hold"><span class=ic>${lu("up")}</span><div><b>${fut ? "Long offen" : "Position offen"} – der Bot hält</b>${fut ? "Eröffnet" : "Gekauft"} zu ${fmt(m.entry)}. Er ${fut ? "schliesst" : "verkauft"} automatisch, sobald eine der Bedingungen unten eintritt.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot ${fut ? "schliesst den Long" : "verkauft"}, wenn…</li>
         ${li(false, `der Kurs auf den Stop-Loss bei ${fmt(m.stop)} fällt`, `aktuell ${stopDist == null ? "–" : stopDist.toFixed(1) + "%"} darüber · der Stop liegt direkt bei Binance und wird bei steigenden Kursen nachgezogen`)}
         ${li(false, `${L.fast} unter ${L.slow} kreuzt (Trend dreht)`, `${L.fast} liegt ${pct(m.fast_gap_pct)} zur ${L.slow}`)}</ul>`;
@@ -624,7 +637,7 @@ function renderSignals(s) {
       if (!m.fast_above_slow) c2sub = `${L.fast} ist schon ${Math.abs(m.fast_gap_pct).toFixed(1)}% unter ${L.slow}${m.last_cross_down ? " (seit " + dt(m.last_cross_down, { day: "numeric", month: "short" }) + ")" : ""}. Der Bot steigt nicht verspätet ein und wartet auf die nächste frische Kreuzung.`;
       else c2sub = `${L.fast} liegt noch ${pct(m.fast_gap_pct)} über ${L.slow}. Je näher an 0%, desto näher das Short-Signal.`;
       const missing = !c3 ? (s.active ? "Bot ist pausiert" : "Bereich ausgeschaltet") : c4 === false ? `Zu wenig freie ${q}` : "Abwärtstrend: wartet auf ein frisches Short-Signal";
-      state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${c3 ? "⏳" : "⏸"}</span><div><b>${missing}</b>Kein Short, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
+      state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${lu(c3 ? "wait" : "pause")}</span><div><b>${missing}</b>Kein Short, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot geht Short, wenn alle erfüllt sind:</li>
         ${li(true, `Kurs unter ${L.trend} (langfristiger Abwärtstrend)`, `Kurs ${pct(m.trend_gap_pct)} zur ${L.trend} (${fmt(m.ema_trend, 0)})`)}
         ${li(false, `${L.fast} kreuzt frisch unter ${L.slow} (Short-Signal)`, c2sub)}
@@ -636,7 +649,7 @@ function renderSignals(s) {
       if (m.fast_above_slow) c2sub = `${L.fast} ist schon ${pct(m.fast_gap_pct)} über ${L.slow}${m.last_cross_up ? " (seit " + dt(m.last_cross_up, { day: "numeric", month: "short" }) + ")" : ""}. Der Bot steigt nicht verspätet ein und wartet auf die nächste frische Kreuzung.`;
       else c2sub = `${L.fast} liegt noch ${Math.abs(m.fast_gap_pct).toFixed(1)}% unter ${L.slow}. Je näher an 0%, desto näher das Kaufsignal.`;
       const missing = !c1 ? `Kein Aufwärtstrend (Kurs unter ${L.trend})` : !c3 ? (s.active ? "Bot ist pausiert" : "Bereich ausgeschaltet") : c4 === false ? `Zu wenig freie ${q}` : `Wartet auf ein frisches ${fut ? "Long-Signal" : "Kaufsignal"}`;
-      state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${c3 ? "⏳" : "⏸"}</span><div><b>${missing}</b>Kein ${fut ? "Long" : "Kauf"}, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
+      state = `<div class="state ${c3 ? "wait" : "off"}"><span class=ic>${lu(c3 ? "wait" : "pause")}</span><div><b>${missing}</b>Kein ${fut ? "Long" : "Kauf"}, solange nicht alle vier Bedingungen erfüllt sind.</div></div>`;
       conds = `<ul class=conds><li class=t style="display:block;border:0;padding:0">Der Bot ${fut ? "geht Long" : "kauft"}, wenn alle erfüllt sind:</li>
         ${li(c1, `Kurs über ${L.trend} (langfristiger Aufwärtstrend)`, `Kurs ${pct(m.trend_gap_pct)} zur ${L.trend} (${fmt(m.ema_trend, 0)})`)}
         ${li(c2fresh, `${L.fast} kreuzt frisch über ${L.slow} (Kaufsignal)`, c2sub)}
