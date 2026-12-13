@@ -311,6 +311,35 @@
   .grouph { display: flex; align-items: center; gap: 10px; margin: 4px 0 12px; font-size: 15px; font-weight: 650; }
   .grouph + .coins { margin-bottom: 22px; }
 
+  .scanhead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+  .scanctl { display: grid; gap: 10px; margin: 6px 0 14px; }
+  .scanctl .tabs { margin-left: 0; justify-self: start; }
+  .scanctl .tabs button { font-size: 13px; padding: 7px 12px; }
+  .scanrow2 { display: flex; gap: 8px; } .scanrow2 input { flex: 1; font-size: 15px; padding: 9px 12px; }
+  .scanrow2 select { font: inherit; font-size: 14px; padding: 9px 10px; border-radius: 12px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text-primary); }
+  .srow { border-top: 1px solid var(--hair); }
+  .srow > summary { list-style: none; cursor: pointer; display: grid; grid-template-columns: minmax(130px, 1.1fr) minmax(110px, .9fr) minmax(170px, 1.6fr) minmax(150px, 1.2fr) 16px; gap: 12px; align-items: center; padding: 11px 2px; }
+  .srow > summary::-webkit-details-marker { display: none; }
+  .srow > summary::after { content: "›"; color: var(--text-muted); font-size: 18px; transition: transform .15s; justify-self: end; }
+  .srow[open] > summary::after { transform: rotate(90deg); }
+  .srow .sub { display: block; font-size: 12px; color: var(--text-muted); margin-top: 2px; font-weight: 400; }
+  .srow .px { font-weight: 600; } .srow .r { text-align: right; }
+  .srow .nx { font-size: 13px; color: var(--text-secondary); line-height: 1.4; }
+  .srow .st { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .tag.good { background: var(--good-bg); color: var(--good); } .tag.bad { background: var(--critical-bg); color: var(--critical); }
+  .tag.warn { background: var(--warning-bg); color: var(--warning); } .tag.mute { background: var(--surface-3); color: var(--text-secondary); }
+  .sdet { padding: 2px 2px 14px; font-size: 13.5px; line-height: 1.55; color: var(--text-secondary); }
+  .sdet p { margin: 4px 0; } .sdet b { color: var(--text-primary); font-weight: 600; }
+  .sdet .row { justify-content: flex-start; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .muted { color: var(--text-muted); }
+  @media (max-width: 700px) {
+    .srow > summary { grid-template-columns: 1fr auto; gap: 6px 10px; }
+    .srow > summary::after { display: none; }
+    .srow .nx { grid-column: 1 / -1; order: 3; }
+    .srow .st { grid-column: 1 / -1; order: 4; gap: 3px; }
+    .scanctl .tabs { justify-self: stretch; display: flex; } .scanctl .tabs button { flex: 1; }
+  }
+  @media (max-width: 420px) { nav.tabsnav a { font-size: 10px; padding: 6px 1px; letter-spacing: -.1px; } }
   @media (max-width: 900px) { .grid2, .hero, .coins, .sgroup, .areas { grid-template-columns: 1fr; } .sgroup { gap: 12px; } }
   @media (max-width: 700px) {
     nav.tabsnav { position: fixed; top: auto; bottom: 0; left: 0; right: 0; max-width: none; justify-content: space-around; gap: 0;
@@ -353,6 +382,7 @@
 <nav class="tabsnav" id="nav">
   <a href="#uebersicht" data-p="uebersicht"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>Übersicht</a>
   <a href="#maerkte" data-p="maerkte"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5v4"/><rect width="4" height="6" x="7" y="9" rx="1"/><path d="M9 15v2"/><path d="M17 3v2"/><rect width="4" height="8" x="15" y="5" rx="1"/><path d="M17 13v3"/><path d="M3 3v16a2 2 0 0 0 2 2h16"/></svg></span>Märkte</a>
+  <a href="#scanner" data-p="scanner"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><circle cx="12" cy="12" r="3"/><path d="m16 16-1.9-1.9"/></svg></span>Scanner</a>
   <a href="#wallet" data-p="wallet"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>Wallet</a>
   <a href="#einstellungen" data-p="einstellungen"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="21" x2="14" y1="4" y2="4"/><line x1="10" x2="3" y1="4" y2="4"/><line x1="21" x2="12" y1="12" y2="12"/><line x1="8" x2="3" y1="12" y2="12"/><line x1="21" x2="16" y1="20" y2="20"/><line x1="12" x2="3" y1="20" y2="20"/><line x1="14" x2="14" y1="2" y2="6"/><line x1="8" x2="8" y1="10" y2="14"/><line x1="16" x2="16" y1="18" y2="22"/></svg></span>Einstellungen<i class="badge" id="navUpd"></i></a>
   <a href="#bot" data-p="bot"><span class="ic"><svg class="lu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg></span>Bot &amp; Log</a>
@@ -403,6 +433,24 @@
     <div id="signals"></div>
   </section>
 
+</div>
+
+<!-- ============ SCANNER ============ -->
+<div class="page" id="p-scanner">
+  <div class="pagehead"><div><h1>Coin-Scanner</h1><p>Alle USDT-Coins bei Binance, geprüft mit den Regeln deines Bots: Trend (EMA200), Abstand zur nächsten EMA-Kreuzung und frische Signale. <b>Nur Anzeige:</b> der Bot handelt weiterhin nur die Coins, die du unter <button class=linkbtn data-go="einstellungen">Einstellungen</button> auswählst.</p></div></div>
+  <section class="card">
+    <div class="scanhead"><div id="scanState" class="coinmsg">Lädt…</div><button id="scanNow">Jetzt neu scannen</button></div>
+    <div class="prog" id="scanProg" style="display:none"><i></i></div>
+    <div class="scanctl">
+      <div class="tabs" id="scanView"><button data-v="spot" class="on">Spot · Long</button><button data-v="futures">Futures · Long/Short</button></div>
+      <div class="filters" id="scanFilter"><button data-f="all" class="on">Alle</button><button data-f="fresh">Signal frisch</button><button data-f="near">Signal nah</button><button data-f="up">Aufwärtstrend</button><button data-f="down">Abwärtstrend</button><button data-f="mine">Meine Coins</button></div>
+      <div class="scanrow2"><input id="scanSearch" type="search" placeholder="Coin suchen (z. B. SHIB)" autocomplete="off">
+        <select id="scanSort" aria-label="Sortieren"><option value="vol">Handelsvolumen</option><option value="near">Nähe zum Signal</option><option value="ch7d">7 Tage</option><option value="ch24">24 Std</option><option value="name">A–Z</option></select></div>
+    </div>
+    <div id="scanList"></div>
+    <div id="scanMore"></div>
+    <div class="infobox">Der Scanner liest einmal pro Kerze (alle 4 Std) öffentliche Kursdaten von Binance (ohne API-Schlüssel) und rechnet mit denselben Regeln wie der Bot. „Signal nah“ heisst: die nächste EMA-Kreuzung wäre ein Signal und käme bei gleichem Tempo in etwa einem Tag oder mit weniger als 3 % Kursbewegung. Das sind Schätzungen aus der Vergangenheit, keine Vorhersage und keine Kaufempfehlung. Kleine Coins mit wenig Volumen schwanken stark und haben oft grössere Spreads. Im Backtest waren Körbe mit vielen Altcoins schlechter als BTC + ETH.</div>
+  </section>
 </div>
 
 <!-- ============ WALLET ============ -->
@@ -1135,13 +1183,14 @@ $("evFilter").addEventListener("click", e => { const b = e.target.closest("butto
   [...$("evFilter").children].forEach(x => x.classList.toggle("on", x === b)); renderEvents(); });
 
 // ---- pages ----
-const PAGES = ["uebersicht", "maerkte", "wallet", "einstellungen", "bot"];
+const PAGES = ["uebersicht", "maerkte", "scanner", "wallet", "einstellungen", "bot"];
 function showPage() {
   const p = PAGES.includes(location.hash.slice(1)) ? location.hash.slice(1) : "uebersicht";
   PAGES.forEach(x => $("p-" + x).classList.toggle("on", x === p));
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.p === p));
   if (p === "uebersicht") setTimeout(drawChart, 0);
   if (p === "maerkte") setTimeout(() => { drawCharts(); loadCharts(); }, 0);
+  if (p === "scanner") loadScan();
   if (p === "einstellungen" && state) { renderAreaSeg(state); renderAreaCard(state); renderCoins(V()); renderSettings(V(), true); }
   window.scrollTo(0, 0);
 }
@@ -1150,6 +1199,129 @@ document.addEventListener("click", e => { const b = e.target.closest("[data-go]"
   if (b.dataset.am) curM = b.dataset.am;
   if (location.hash.slice(1) === b.dataset.go) showPage(); else location.hash = b.dataset.go; });
 showPage();
+
+// ---- coin scanner (display only) ----
+let scan = null, scanView = "spot", scanFilter = "all", scanShow = 60, scanPoll = null;
+async function loadScan() {
+  try { scan = await api("/api/scanner"); } catch { return; }
+  renderScan();
+  clearTimeout(scanPoll);
+  if (scan.running && location.hash.slice(1) === "scanner") scanPoll = setTimeout(loadScan, 2000);
+}
+const vol = v => !v ? "–" : v >= 1e9 ? fmt(v / 1e9, 1) + " Mrd." : v >= 1e6 ? fmt(v / 1e6, 1) + " Mio." : v >= 1e3 ? fmt(v / 1e3, 0) + " Tsd." : fmt(v, 0);
+const hrs = h => h < 36 ? Math.round(h) + " Std" : days(h / 24);
+const pc = v => v == null ? "–" : `<span class="${cls(v)}">${pct(v)}</span>`;
+function inBot(c) {
+  if (!state) return [];
+  return MK.filter(m => { const x = state.markets[m]; return x && (x.symbols.includes(c.symbol) || (c.futures && x.symbols.includes(c.futures.symbol))); });
+}
+function futBudget() {
+  const f = state && state.markets.futures; if (!f) return null;
+  const budget = f.max_capital > 0 ? f.max_capital : (f.account ? f.account.free_quote : f.equity);
+  return budget ? budget * Math.min(f.limits.max_position_pct, f.leverage) : null;
+}
+function scanInfo(c, v) {
+  const fut = v === "futures";
+  if (c.new) return { tag: "Zu neu", cls: "mute", score: 9, sub: "erst seit kurzem gelistet, EMA200 noch nicht aussagekräftig" };
+  const fresh = c.fresh === "long" || (fut && c.fresh === "short");
+  const nextSig = c.signal === "long" || (fut && c.signal === "short");
+  const near = nextSig && ((c.cross_move != null && Math.abs(c.cross_move) <= 3) || (c.closing && c.eta_h != null && c.eta_h <= 24));
+  const dist = c.cross_move == null ? 1 : Math.min(1, Math.abs(c.cross_move) / 100);
+  const L = c.signal === "short" ? "Short-Signal" : fut ? "Long-Signal" : "Kaufsignal";
+  if (fresh) return { fresh: true, near, tag: c.fresh === "short" ? "Short-Signal frisch" : fut ? "Long-Signal frisch" : "Kaufsignal frisch",
+    cls: c.fresh === "short" ? "bad" : "good", score: 0 + (Date.now() / 1000 - c.fresh_time) / 1e7, sub: "Kerze vom " + dt(c.fresh_time) };
+  if (near) return { near, tag: L + " nah", cls: "warn", score: 1 + dist, sub: c.closing && c.eta_h != null ? "bei gleichem Tempo " + etaText(c.eta_h) : "" };
+  if (nextSig) return { tag: "Wartet auf " + L, cls: "wait", score: 2 + dist, sub: c.closing ? "EMAs nähern sich" : "EMAs laufen gerade auseinander" };
+  if (c.fast_above && c.above_trend) return { tag: "Aufwärtstrend läuft", cls: "mute", score: 4 + dist, sub: "Einstieg war früher, der Bot steigt nicht verspätet ein" };
+  if (fut && !c.fast_above && !c.above_trend) return { tag: "Abwärtstrend läuft", cls: "mute", score: 4 + dist, sub: "Einstieg war früher, der Bot steigt nicht verspätet ein" };
+  if (!fut && !c.above_trend) return { tag: "Kein Aufwärtstrend", cls: "mute", score: 5 + dist, sub: "Kurs unter EMA200: im Spot kein Kauf" };
+  return { tag: "Kein Signal in Sicht", cls: "mute", score: 5 + dist, sub: "nächste Kreuzung passt nicht zum Trendfilter" };
+}
+function scanFut(c) {
+  if (!c.futures) return `<span class="muted">kein Futures-Kontrakt</span>`;
+  const per = futBudget(), mn = c.futures.min_notional;
+  const fits = per == null || mn == null ? "" : mn > per ? ` · <span class=neg>zu gross für dein Futures-Kapital</span>` : "";
+  return `${c.source === "futures" ? "nur Futures" : "Futures ✓"}${mn != null ? ` ab ${fmt(mn, 0)} USDT` : ""}${fits}`;
+}
+function scanRow(c, v) {
+  const i = scanInfo(c, v), fut = v === "futures", bot = inBot(c);
+  const scaled = c.source === "futures" && c.futures && c.futures.scaled;
+  const trend = c.new ? `<span class=muted>–</span>` : `${c.above_trend ? "über" : "unter"} EMA200 <span class="${c.above_trend ? "pos" : "neg"}">${pct(c.trend_gap)}</span>`;
+  const gap = c.new ? "" : `EMA20 ${Math.abs(c.gap).toFixed(2).replace(".", ",")} % ${c.gap < 0 ? "unter" : "über"} EMA50, ${c.closing ? "nähert sich" : "entfernt sich"}`;
+  const ok = c.signal === "long" || (fut && c.signal === "short");
+  const means = c.new ? "" : c.direction === "up" ? (ok ? (fut ? "Long-Signal" : "Kaufsignal") : fut ? "kein Long (Kurs unter EMA200)" : "kein Kauf (Kurs unter EMA200)")
+    : (fut ? (ok ? "Short-Signal" : "kein Short (Kurs über EMA200)") : "kein Kauf (Kreuzung nach unten)");
+  const det = c.new ? `<p>Erst ${c.candles} Kerzen vorhanden. Der Bot braucht rund 200 Kerzen für den Trendfilter, sonst wäre das Ergebnis Zufall.</p>` : `
+    <p>Trend: Kurs <b>${pct(c.trend_gap)}</b> zur EMA200, also ${c.above_trend ? "langfristiger Aufwärtstrend" : "langfristiger Abwärtstrend"}.</p>
+    <p>Nächste Kreuzung: EMA20 ${c.direction === "up" ? "über" : "unter"} EMA50, das wäre <b>${means}</b>.
+      ${c.cross_price ? `Sie käme schon mit der nächsten Kerze, wenn diese ${c.cross_move >= 0 ? "über" : "unter"} <b>${pfmt(c.cross_price)}</b> schliesst (${pct(c.cross_move)}).` : ""}
+      ${c.closing && c.eta_h != null ? `Bei gleichem Tempo ${etaText(c.eta_h)}, früher dauerte es in so einer Lage meist ${hrs(c.typical_h[0])} bis ${hrs(c.typical_h[2])}.` : "Die Linien laufen gerade auseinander."}</p>
+    <p>Schwankung: ca. <b>${c.atr_pct.toFixed(1).replace(".", ",")} %</b> pro Kerze (ATR). Stop-Loss läge ca. ${(c.atr_pct * 2.5).toFixed(1).replace(".", ",")} % vom Einstieg.</p>
+    <p>Letztes Kaufsignal: ${c.last_long ? dt(c.last_long, { day: "numeric", month: "short", year: "numeric" }) : "keins in den letzten ~80 Tagen"}${fut ? ` · letztes Short-Signal: ${c.last_short ? dt(c.last_short, { day: "numeric", month: "short", year: "numeric" }) : "keins in den letzten ~80 Tagen"}` : ""}.</p>`;
+  const futTxt = c.futures ? `<p>Futures: <b>${esc(c.futures.symbol)}</b>${c.futures.scaled ? " (Preis für 1000 Einheiten)" : ""}, kleinste Order ${c.futures.min_notional != null ? fmt(c.futures.min_notional, 0) + " USDT Positionswert" : "unbekannt"}${futBudget() ? `, dein Futures-Bereich erlaubt pro Position ca. ${fmt(futBudget(), 0)} USDT` : ""}.</p>` : `<p>Diesen Coin gibt es bei Binance nur im Spot, nicht als Futures.</p>`;
+  const add = [c.source === "spot" ? `<button data-add="spot" data-sym="${esc(c.symbol)}">Zu Spot hinzufügen</button>` : "",
+               c.futures ? `<button data-add="futures" data-sym="${esc(c.futures.symbol)}">Zu Futures hinzufügen</button>` : ""].join("");
+  return `<details class=srow><summary>
+    <div>${coin(c.base + "USDT")}${bot.map(mtag).join("")}<span class=sub>Vol. 24 Std ${vol(c.vol)} USDT${c.source === "futures" ? " (Futures)" : ""}</span></div>
+    <div class="num"><span class=px>${pfmt(c.price)}</span>${scaled ? "<small class=muted> /1000</small>" : ""}<span class=sub>24 Std ${pc(c.ch24)} · 7 T ${pc(c.ch7d)}</span></div>
+    <div class=nx>${trend}<span class=sub>${gap}</span></div>
+    <div class=st><span class="tag ${i.cls}">${i.tag}</span><span class=sub style="margin:0">${i.sub || ""}</span><span class=sub style="margin:0">${scanFut(c)}</span></div>
+  </summary><div class=sdet>${det}${futTxt}
+    <div class=row>${add}<span class="coinmsg" data-addmsg></span></div></div></details>`;
+}
+function renderScan() {
+  const s = scan || {};
+  const st = $("scanState"), prog = $("scanProg");
+  if (!s.configured) { st.textContent = "Der Scanner läuft nur zusammen mit dem Bot, nicht im Modus nur Dashboard."; $("scanNow").style.display = "none"; return; }
+  if (s.running && s.progress) {
+    const [d, t] = s.progress; st.textContent = t ? `Scan läuft: ${d} von ${t} Coins…` : "Scan startet…";
+    prog.style.display = "block"; prog.firstChild.style.width = (t ? d / t * 100 : 2) + "%";
+  } else {
+    prog.style.display = "none";
+    st.innerHTML = s.updated ? `Stand ${dt(s.updated)} · <b>${s.count}</b> Coins${s.next ? ` · nächster Scan ca. ${dt(s.next, { hour: "2-digit", minute: "2-digit" })} Uhr` : ""}` : "Noch kein Scan. Der erste startet kurz nach dem Start des Bots.";
+  }
+  $("scanNow").disabled = !!s.running;
+  const warn = [...(s.warnings || []), ...(s.error ? [`Letzter Scan fehlgeschlagen (${dt(s.error_time)}): ${s.error}`] : [])];
+  const list = (s.coins || []).map(c => ({ c, i: scanInfo(c, scanView) }));
+  const q = $("scanSearch").value.trim().toUpperCase();
+  const f = scanFilter;
+  let rows = list.filter(({ c, i }) => (!q || c.base.includes(q) || c.symbol.includes(q)) &&
+    (f === "all" || (f === "fresh" && i.fresh) || (f === "near" && i.near && !i.fresh) || (f === "up" && !c.new && c.above_trend) ||
+     (f === "down" && !c.new && !c.above_trend) || (f === "mine" && inBot(c).length)));
+  if (scanView === "futures" && f !== "mine") rows = rows.filter(({ c }) => c.futures);
+  const key = $("scanSort").value;
+  const by = { vol: r => -(r.c.vol || 0), near: r => r.i.score, ch7d: r => -(r.c.ch7d ?? -1e9), ch24: r => -(r.c.ch24 ?? -1e9), name: r => r.c.base };
+  rows.sort((a, b) => { const x = by[key](a), y = by[key](b); return x < y ? -1 : x > y ? 1 : 0; });
+  const up = list.filter(({ c }) => !c.new && c.above_trend).length, known = list.filter(({ c }) => !c.new).length;
+  const summary = known ? `<div class="howto" style="margin:0 0 10px">${up} von ${known} Coins liegen über ihrer EMA200 (Aufwärtstrend). ${list.filter(r => r.i.fresh).length} mit frischem Signal, ${list.filter(r => r.i.near && !r.i.fresh).length} mit Signal in der Nähe (Ansicht ${MNAME[scanView]}).</div>` : "";
+  $("scanList").innerHTML = warn.map(t => `<div class="warnbox">⚠️ ${esc(t)}</div>`).join("") + summary +
+    (rows.slice(0, scanShow).map(r => scanRow(r.c, scanView)).join("") || `<div class=empty>${s.coins ? "Keine Coins für diesen Filter." : ""}</div>`);
+  $("scanMore").innerHTML = rows.length > scanShow ? `<button id="scanMoreBtn" style="width:100%;margin-top:10px">${Math.min(60, rows.length - scanShow)} weitere zeigen (${rows.length - scanShow} übrig)</button>` : "";
+}
+$("scanView").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; scanView = b.dataset.v; scanShow = 60;
+  [...$("scanView").children].forEach(x => x.classList.toggle("on", x === b)); renderScan(); });
+$("scanFilter").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return; scanFilter = b.dataset.f; scanShow = 60;
+  [...$("scanFilter").children].forEach(x => x.classList.toggle("on", x === b)); renderScan(); });
+$("scanSearch").addEventListener("input", () => { scanShow = 60; renderScan(); });
+$("scanSort").addEventListener("change", renderScan);
+$("scanMore").addEventListener("click", e => { if (e.target.id === "scanMoreBtn") { scanShow += 60; renderScan(); } });
+$("scanNow").onclick = async () => {
+  const r = await fetch("/api/scanner", { method: "POST", credentials: "same-origin" });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) $("scanState").textContent = j.detail || "Scan nicht möglich."; else loadScan();
+};
+$("scanList").addEventListener("click", e => {
+  const b = e.target.closest("[data-add]"); if (!b || !state) return;
+  if (!state.markets[b.dataset.add]) return;
+  const m = b.dataset.add, sym = b.dataset.sym, msg = b.parentElement.querySelector("[data-addmsg]");
+  const o = MK.find(x => x !== m && state.markets[x] && (state.markets[x].symbols.includes(sym) || state.markets[x].positions.some(p => p.symbol === sym)));
+  if (o) { msg.textContent = `${short(sym)} ist schon im Bereich ${MNAME[o]}. Ein Coin kann nur in einem Bereich sein.`; return; }
+  curM = m;
+  const cur = drafts[m] || [...state.markets[m].symbols];
+  drafts[m] = cur.includes(sym) ? cur : [...cur, sym];
+  location.hash = "einstellungen";
+  setTimeout(() => { $("coinMsg").textContent = `${short(sym)} vorgemerkt. Prüfe die Hinweise und tippe auf Speichern.`; }, 50);
+});
 
 // ---- coin selection ----
 let draft = null, drafts = {}, pairs = {};
