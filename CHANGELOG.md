@@ -3,6 +3,15 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.2.0 – 13.12.2026
+- Neu: Unter „Märkte“ zeigt jeder Coin, wie nah die nächste EMA-Kreuzung ist: Abstand EMA20 zu EMA50 in %, ob er schrumpft oder wächst, und eine kleine Linie mit dem Verlauf der letzten 7 Tage
+- Hochrechnung „bei gleichem Tempo in ca. …“ plus, wie lange es in so einer Lage früher wirklich gedauert hat (gemessen an 6 Coins von 2021 bis 2026). Die einfache Hochrechnung ist meist zu optimistisch, deshalb stehen beide Zahlen da
+- Der Kurs, bei dem die Kreuzung schon mit der nächsten Kerze käme
+- Ob die nächste Kreuzung überhaupt ein Trade wäre: Der EMA200-Trendfilter wird geprüft, und im Spot wird gesagt, dass eine Kreuzung nach unten kein Kauf ist
+- Pro Coin die letzten rund 2 Jahre: wie viele Signale es gab, wie oft im Schnitt, übliche und längste Pause, und wie die aktuelle Wartezeit im Vergleich dasteht
+- In der Übersicht steht bei jedem Coin die geschätzte Zeit bis zur nächsten Kreuzung
+- Alles sind Schätzungen aus der Vergangenheit, keine Vorhersage. Die Strategie und das Handeln des Bots bleiben unverändert
+
 ## 2.1.1 – 10.12.2026
 - Behoben: Kopfzeile und Menü in der iPhone-App waren immer noch unscharf. Beide haben jetzt einen festen dunklen Hintergrund ohne Weichzeichner
 - Die Seite wird nach einem Update nicht mehr aus dem Zwischenspeicher des iPhones geladen, sondern immer frisch vom Bot

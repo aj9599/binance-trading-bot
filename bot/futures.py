@@ -25,8 +25,11 @@ class BinanceFutures(Binance):
         self._time_offset = server - int(time.time() * 1000)
 
     # --- market data --------------------------------------------------------
-    def klines(self, symbol, interval, limit=500) -> pd.DataFrame:
-        rows = self._req("GET", "/fapi/v1/klines", {"symbol": symbol, "interval": interval, "limit": limit})
+    def klines(self, symbol, interval, limit=500, end_time=None) -> pd.DataFrame:
+        params = {"symbol": symbol, "interval": interval, "limit": limit}
+        if end_time:
+            params["endTime"] = int(end_time)
+        rows = self._req("GET", "/fapi/v1/klines", params)
         df = pd.DataFrame(rows, columns=["open_time", "open", "high", "low", "close", "volume", "close_time",
                                          "qv", "n", "tb", "tq", "i"])
         for c in ("open", "high", "low", "close", "volume"):
