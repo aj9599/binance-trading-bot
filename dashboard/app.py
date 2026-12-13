@@ -1,10 +1,12 @@
 """Dashboard API + page. Reads the same SQLite file the bot writes."""
+import hashlib
 import hmac
+import secrets
 import time
 from pathlib import Path
 
-from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from bot import areas, settings as bot_settings
@@ -24,6 +26,8 @@ STATIC = {  # path -> (file, media type)
     "manifest.webmanifest": ("static/manifest.webmanifest", "application/manifest+json"),
 }
 COOKIE = "bot_session"
+SESSION_DAYS = 365
+LOGIN_TRIES, LOGIN_WINDOW = 5, 15 * 60   # wrong logins per IP within 15 minutes before it is blocked
 
 
 MAX_COINS = 10
@@ -97,9 +101,42 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
     def ok(token: str) -> bool:
         return hmac.compare_digest(token or "", cfg.dashboard_token)
 
-    def auth(x_token: str = Header(default=""), bot_session: str = Cookie(default="")):
-        if cfg.dashboard_token and not (ok(x_token) or ok(bot_session)):
-            raise HTTPException(401, "bad token")
+    # --- login sessions: the cookie holds a random session id, never the token itself ----------
+    main_store = stores.get("spot") or next(iter(stores.values()))
+    token_fp = hashlib.sha256(("fp:" + (cfg.dashboard_token or "")).encode()).hexdigest()[:16]
+    failed: dict[str, list] = {}
+
+    def _h(sid):
+        return hashlib.sha256(sid.encode()).hexdigest()
+
+    def sessions() -> dict:
+        s = main_store.get("sessions") or {}
+        return {k: v for k, v in s.items() if v.get("exp", 0) > time.time() and v.get("fp") == token_fp}
+
+    def new_session(response: Response):
+        sid = secrets.token_urlsafe(32)
+        s = sessions()
+        s[_h(sid)] = {"exp": time.time() + SESSION_DAYS * 86400, "fp": token_fp, "created": time.time()}
+        main_store.set("sessions", s)
+        response.set_cookie(COOKIE, sid, max_age=SESSION_DAYS * 86400, httponly=True, samesite="strict")
+
+    def valid_session(sid: str) -> bool:
+        return bool(sid) and _h(sid) in sessions()
+
+    def auth(response: Response, x_token: str = Header(default=""), bot_session: str = Cookie(default="")):
+        if not cfg.dashboard_token or ok(x_token) or valid_session(bot_session):
+            return
+        if ok(bot_session):        # cookie from before 2.6.0 held the token: swap it for a session
+            new_session(response)
+            return
+        raise HTTPException(401, "bad token")
+
+    @app.get("/healthz")
+    def healthz():
+        """For Docker's HEALTHCHECK (no login, no details beyond ages in seconds)."""
+        from bot import watchdog
+        s = watchdog.status(engines, stores)
+        return JSONResponse(s, status_code=200 if s["ok"] else 503)
 
     @app.get("/", response_class=HTMLResponse)
     def index():
@@ -114,16 +151,26 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
         token: str
 
     @app.post("/api/login")
-    def login(body: Login, response: Response):
-        """Remember this device for a year (httpOnly cookie, survives browser restarts)."""
+    def login(body: Login, request: Request, response: Response):
+        """Remember this device for a year (httpOnly cookie with a random session id)."""
+        ip = request.client.host if request.client else "?"
+        recent = [t for t in failed.get(ip, []) if time.time() - t < LOGIN_WINDOW]
+        failed[ip] = recent
+        if len(recent) >= LOGIN_TRIES:
+            raise HTTPException(429, "Zu viele falsche Versuche. Bitte 15 Minuten warten.")
         if cfg.dashboard_token and not ok(body.token):
+            recent.append(time.time())
             time.sleep(1)  # slow down guessing
             raise HTTPException(401, "bad token")
-        response.set_cookie(COOKIE, body.token, max_age=365 * 86400, httponly=True, samesite="strict")
+        failed.pop(ip, None)
+        new_session(response)
         return {"ok": True}
 
     @app.post("/api/logout")
-    def logout(response: Response):
+    def logout(response: Response, bot_session: str = Cookie(default="")):
+        s = sessions()
+        if bot_session and s.pop(_h(bot_session), None):
+            main_store.set("sessions", s)
         response.delete_cookie(COOKIE)
         return {"ok": True}
 

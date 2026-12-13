@@ -1577,7 +1577,7 @@ $("loginForm").onsubmit = async e => {
   e.preventDefault();
   const r = await fetch("/api/login", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ token: $("tokenInput").value }) });
   if (r.ok) { $("loginModal").style.display = "none"; $("loginErr").textContent = ""; refresh(); loadUpdate(); }
-  else $("loginErr").textContent = "Falsches Passwort.";
+  else $("loginErr").textContent = r.status === 429 ? "Zu viele falsche Versuche. Bitte 15 Minuten warten." : "Falsches Passwort.";
 };
 window.addEventListener("resize", drawChart);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });

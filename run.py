@@ -12,7 +12,7 @@ from bot.config import Settings
 from bot.engine import Engine
 from bot.exchange import Binance
 from bot.futures import BinanceFutures
-from bot import areas, releases, settings
+from bot import areas, releases, settings, watchdog
 from bot.scanner import Scanner
 from bot.store import Store
 from bot.updater import Updater
@@ -55,6 +55,7 @@ def main():
             engines[m] = Engine(c, stores[m], ex)          # applies the dashboard settings of its area
             threading.Thread(target=engines[m].run_forever, daemon=True).start()
     else:
+        cfg.validate_dashboard()
         for m in areas.MARKETS:
             settings.apply(cfgs[m], stores[m])
     updater = Updater(store, cfg.github_repo, cfg.github_token, cfg.github_branch,
@@ -62,6 +63,8 @@ def main():
     # coin scanner: public market data only, runs once per candle in the background
     scanner = Scanner(store, cfgs["spot"].strategy, cfg.interval, cfg.quote_asset)
     threading.Thread(target=scanner.run_forever, daemon=True).start()
+    if engines:
+        watchdog.start(engines, stores, log_store=store)
     app = create_app(cfg, stores, updater=updater, engines=engines, cfgs=cfgs, scanner=scanner)
     print(f"Dashboard: http://{cfg.dashboard_host}:{cfg.dashboard_port}")
     uvicorn.run(app, host=cfg.dashboard_host, port=cfg.dashboard_port, log_level="warning")

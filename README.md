@@ -88,7 +88,7 @@ Other machines: steps below, or `docker compose up -d --build` with a filled-in 
 git clone https://github.com/aj9599/binance-trading-bot.git
 cd binance-trading-bot
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt -c constraints.txt
 python -m pytest -q
 cp .env.example .env
 ```

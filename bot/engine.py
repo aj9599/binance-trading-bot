@@ -34,6 +34,7 @@ class Engine:
         self._synced = False
         self._last_err, self._last_err_at = None, 0.0
         self._coin_err = {}
+        self.alive = time.time()
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
@@ -808,6 +809,7 @@ class Engine:
         self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} ({what}) mit {coins} "
                     f"auf {self.cfg.interval}-Kerzen.{state}")
         while True:
+            self.alive = time.time()          # watched by bot/watchdog.py
             pause = self.cfg.loop_seconds
             try:
                 with self.busy:

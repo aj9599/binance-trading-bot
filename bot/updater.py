@@ -165,7 +165,7 @@ class Updater:
             env = dict(os.environ)
             new_reqs = (src / "requirements.txt").read_text() if (src / "requirements.txt").exists() else ""
             old_reqs = (self.app / "requirements.txt").read_text() if (self.app / "requirements.txt").exists() else ""
-            if new_reqs != old_reqs:
+            if not _reqs(new_reqs) <= _reqs(old_reqs):   # only new or changed packages need a download
                 self.status("Installiere neue Python-Pakete…", step="check")
                 subprocess.run([sys.executable, "-m", "pip", "install", "--quiet", "--disable-pip-version-check",
                                 "--target", str(src / ".deps"), "-r", str(src / "requirements.txt")],
@@ -199,3 +199,8 @@ class Updater:
         for d in self.rel.iterdir():
             if d.is_dir() and d.name not in keep:
                 shutil.rmtree(d, ignore_errors=True)
+
+
+def _reqs(text: str) -> set:
+    """Requirement lines without comments and blanks, e.g. {"pandas>=2.1", ...}."""
+    return {line.split("#")[0].strip().replace(" ", "") for line in text.splitlines()} - {""}

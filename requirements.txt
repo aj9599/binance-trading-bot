@@ -1,8 +1,7 @@
+# What the bot needs to run. Exact versions for the Docker image: constraints.txt
 requests>=2.31
 pandas>=2.1
 numpy>=1.26
 fastapi>=0.110
 uvicorn>=0.29
 python-dotenv>=1.0
-pytest>=8.0
-httpx>=0.27
