@@ -3,6 +3,9 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.5.1 – 13.12.2026
+- Geändert: Der Verlauf auf der Übersicht zeigt beim Öffnen jetzt die letzten 4 Stunden (eine Kerze) statt „Alles“
+
 ## 2.5.0 – 13.12.2026
 - Behoben: Der Verlauf auf der Übersicht zeigte bei 24 Std, 7 Tage, 30 Tage und Alles immer nur etwa den letzten Tag. Der Bot speichert alle 30 Sekunden einen Wert, und das Dashboard holte nur die neuesten 5000 davon. Jetzt kommt immer der ganze gewählte Zeitraum
 - Neu: Zeiträume 4h, 8h und 12h. 4h entspricht genau einer Kerze
