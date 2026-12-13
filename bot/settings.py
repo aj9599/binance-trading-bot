@@ -9,6 +9,7 @@ from .config import MAX_LEVERAGE, Settings
 # name -> (type, min, max). Fractions are stored as fractions (0.06 = 6%).
 LIMITS = {
     "max_capital": (float, 0.0, 1_000_000.0),
+    "profit_out_pct": (float, 0.0, 1.0),
     "leverage": (int, 1, MAX_LEVERAGE),
     "allow_short": (bool, None, None),
     "risk_per_trade": (float, 0.001, 0.10),
@@ -19,7 +20,7 @@ LIMITS = {
 }
 RISK_FIELDS = ("risk_per_trade", "max_position_pct", "max_open_positions", "max_daily_loss_pct", "max_drawdown_pct")
 LABELS = {
-    "max_capital": "Kapital für den Bot", "leverage": "Hebel", "allow_short": "Short erlaubt",
+    "max_capital": "Kapital für den Bot", "profit_out_pct": "Gewinn beiseitelegen", "leverage": "Hebel", "allow_short": "Short erlaubt",
     "risk_per_trade": "Risiko pro Trade", "max_position_pct": "Max. Positionsgrösse",
     "max_open_positions": "Max. offene Positionen", "max_daily_loss_pct": "Tageslimit",
     "max_drawdown_pct": "Max. Rückgang",
@@ -27,7 +28,8 @@ LABELS = {
 
 
 def current(cfg: Settings) -> dict:
-    out = {"max_capital": cfg.max_capital, "leverage": cfg.leverage, "allow_short": cfg.allow_short}
+    out = {"max_capital": cfg.max_capital, "profit_out_pct": cfg.profit_out_pct,
+           "leverage": cfg.leverage, "allow_short": cfg.allow_short}
     out.update({k: getattr(cfg.risk, k) for k in RISK_FIELDS})
     return out
 
@@ -75,6 +77,7 @@ def apply(cfg: Settings, store) -> dict:
     """Put .env defaults + saved dashboard values into cfg. Returns the effective settings."""
     eff = effective(cfg, store)
     cfg.leverage, cfg.allow_short, cfg.max_capital = eff["leverage"], eff["allow_short"], eff["max_capital"]
+    cfg.profit_out_pct = eff["profit_out_pct"]
     for k in RISK_FIELDS:
         setattr(cfg.risk, k, eff[k])
     return eff

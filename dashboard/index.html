@@ -641,7 +641,7 @@ function accountHtml(s) {
   if (a) {
     h += `<dl class="kv num"><dt>Wert ${wname}${fut ? " (inkl. offene Gewinne)" : ""}</dt><dd>≈ ${fmt(a.total_value)} ${q}</dd>
       <dt>Freie ${q}</dt><dd>${fmt(a.free_quote)} ${q}</dd>
-      <dt>Bot darf nutzen</dt><dd>${s.max_capital > 0 ? "bis " + fmt(s.max_capital) + " " + q : "alle freien " + q}</dd>
+      <dt>Bot darf nutzen</dt><dd>${s.max_capital > 0 ? "bis " + fmt(s.pot ?? s.max_capital) + " " + q : "alle freien " + q}${s.reserved > 0 ? ` (ohne ${fmt(s.reserved)} beiseitegelegt)` : ""}</dd>
       ${fut ? `<dt>Hebel</dt><dd>${s.leverage}x · isolierte Margin</dd>` : ""}
       <dt>Handel erlaubt</dt><dd>${a.can_trade ? "ja" : "<span class=neg>nein – API-Rechte prüfen</span>"}</dd></dl>`;
     if (!fut && a.free_quote < 6 && !s.positions.length)
@@ -901,11 +901,13 @@ setInterval(() => document.querySelectorAll("[data-countdown]").forEach(e => {
 
 
 // ---- settings (market, capital, leverage, risk) ----
-let sdraft = null, sdrafts = {}, pendingAction = null;
+let sdraft = null, sdrafts = {}, pendingAction = null, confirmReset = false;
 const pctv = v => +(v * 100).toFixed(2);
 const usd = v => fmt(v) + " " + ((state && state.quote_asset) || "USDT");
 function walletValue(s) { return s.account ? (s.account.total_value || 0) : (s.equity || 0); }
-function budgetOf(s, d) { const w = walletValue(s); return d.max_capital > 0 ? Math.min(w, d.max_capital) : w; }
+// pot: fixed capital + kept profits − losses since it was set; money set aside is never traded
+function potOf(s, d) { return d.max_capital > 0 ? (s.pot != null && Math.abs(d.max_capital - s.max_capital) < 1e-9 ? s.pot : d.max_capital) : 0; }
+function budgetOf(s, d) { const w = Math.max(0, walletValue(s) - (s.reserved || 0)); return d.max_capital > 0 ? Math.min(w, potOf(s, d)) : w; }
 
 function fieldNum(k, label, unit, val, lo, hi, step, what, ex, envVal) {
   const changed = envVal != null && Math.abs(envVal - val) > 1e-9;
@@ -929,8 +931,13 @@ function renderSettings(s, force) {
     <div class=field><div class=top><b>Kapital für den Bot${Math.abs((env.max_capital || 0) - d.max_capital) > 1e-9 ? `<span class=envv>(.env: ${env.max_capital ? fmt(env.max_capital, 0) + " " + q : "alles"})</span>` : ""}</b>
       <div class=ctl><label style="display:flex;align-items:center;gap:6px;font-size:13px;color:var(--text-secondary)"><input type=checkbox id="capAll" ${capOn ? "" : "checked"}>alles</label>
       <input type=number data-k="max_capital" min="0" step="5" value="${capOn ? d.max_capital : ""}" placeholder="${fmt(w, 0)}" ${capOn ? "" : "disabled"} inputmode="decimal"><span>${q}</span></div></div>
-      <div class=what>Alle Rechnungen unten (Risiko, Positionsgrösse, Limits) beziehen sich auf diesen Betrag. Gewinne bleiben im Wallet, der Bot rechnet aber höchstens mit diesem Kapital weiter.</div>
+      <div class=what>Das ist dein Topf. Alle Rechnungen unten (Risiko, Positionsgrösse, Limits) beziehen sich darauf. Gewinne aus Trades kommen dazu (ausser dem Teil, den du darunter beiseitelegst), Verluste gehen ab. Wenn du den Betrag hier änderst, gilt der neue Betrag als Topf.</div>
       <div class=ex id="ex-max_capital"></div></div>
+    ${fieldNum("profit_out_pct", "Gewinn beiseitelegen", "%", pctv(d.profit_out_pct || 0), 0, 100, 5, "Von jedem Trade mit Gewinn wird dieser Anteil beiseitegelegt. Er bleibt im Wallet, der Bot handelt aber nie wieder damit. Der Rest bleibt im Topf und wird weiter gehandelt. Verluste gehen immer ganz vom Topf ab. 0 % = alles weiter handeln.", " ", env.profit_out_pct != null ? pctv(env.profit_out_pct) : null)}
+    <div class=field><div class=top><b>Bisher beiseitegelegt</b><div class=ctl><b class=num>${usd(s.reserved || 0)}</b></div></div>
+      <div class=what>Willst du das Geld abziehen, tippe zuerst auf „Freigeben“ und ziehe es dann in der Binance-App ab. Danach macht der Bot in diesem Bereich 30 Minuten keine neuen Trades, und das Abziehen zählt nicht als Verlust. Ziehst du nichts ab, handelt der Bot danach wieder mit dem Geld.</div>
+      ${s.withdraw_until && s.withdraw_until > Date.now() / 1000 ? `<div class=infobox>Freigegeben. Neue Trades sind bis ${dt(s.withdraw_until, { hour: "2-digit", minute: "2-digit" })} Uhr pausiert. Offene Positionen behalten ihren Stop-Loss.</div>` : ""}
+      ${s.reserved > 0 ? `<div class=row style="justify-content:flex-start;margin-top:8px"><button id="resetReserved">Freigeben (auf 0 setzen)</button><span id="resMsg" class=coinmsg></span></div>` : ""}</div>
   </div></div>`;
   // 3. leverage (futures)
   if (fut) h += `<div class=sgroup><div class=gl><h3>2 · Hebel und Short</h3><p>Der Hebel bestimmt, wie viel eigenes Geld (Margin) eine Position bindet. <b>Er macht einen Trade nicht grösser und nicht riskanter</b>: wie gross ein Trade ist, legen die Risiko-Einstellungen fest.</p></div><div>
@@ -965,6 +972,11 @@ function renderSettings(s, force) {
     settingsDirty(V()); renderPreview(V());
   });
   $("resetSets").onclick = resetSettings;
+  if ($("resetReserved")) $("resetReserved").onclick = async () => {
+    if (!confirmReset) { confirmReset = true; $("resMsg").textContent = "Nochmals tippen zum Bestätigen."; return; }
+    confirmReset = false;
+    await api("/api/reserved?market=" + curM, { method: "DELETE" }); await refresh(); renderSettings(V(), true);
+  };
   settingsDirty(s); renderPreview(s);
 }
 
@@ -978,9 +990,11 @@ function settingsDirty(s) {
   $("saveBarText").textContent = `${MNAME[curM]}: ` + (ch.length === 1 ? "1 ungespeicherte Änderung" : `${ch.length} ungespeicherte Änderungen`);
   // live examples
   const set = (id, html) => { const e = $(id); if (e) e.innerHTML = html; };
+  const po = d.profit_out_pct || 0;
+  set("ex-profit_out_pct", po > 0 ? `Beispiel: Ein Trade bringt 10 ${q} Gewinn. <b>${fmt(10 * po)} ${q}</b> werden beiseitegelegt, <b>${fmt(10 * (1 - po))} ${q}</b> bleiben im Topf${d.max_capital > 0 ? ` (z. B. ${fmt(potOf(s, d), 0)} → ${fmt(potOf(s, d) + 10 * (1 - po))} ${q})` : ""}.` : `Alle Gewinne bleiben im Topf und werden weiter gehandelt.`);
   set("ex-max_capital", d.max_capital > 0 && d.max_capital > walletValue(s) + 0.01
     ? `⚠️ Im Wallet liegen nur ${usd(walletValue(s))}. Der Bot rechnet deshalb vorerst mit ${usd(B)}.`
-    : `Der Bot rechnet mit <b>${usd(B)}</b>${d.max_capital > 0 ? ` von ${usd(walletValue(s))} im Wallet` : " (alles im Wallet)"}.`);
+    : `Der Bot rechnet mit <b>${usd(B)}</b>${d.max_capital > 0 ? ` von ${usd(walletValue(s))} im Wallet` : " (alles im Wallet)"}${d.max_capital > 0 && Math.abs(potOf(s, d) - d.max_capital) > 0.005 ? `. Topf jetzt ${usd(potOf(s, d))}: ${usd(d.max_capital)} eingestellt, ${signed(potOf(s, d) - d.max_capital)} aus Trades` : ""}${s.reserved > 0 ? `, ohne die ${usd(s.reserved)} beiseitegelegten Gewinn` : ""}.`);
   set("ex-risk_per_trade", `Beispiel: ${usd(B)} × ${fmt(d.risk_per_trade * 100, 1)} % = höchstens <b>${usd(B * d.risk_per_trade)}</b> Verlust pro Trade, wenn der Stop-Loss greift. ${Math.floor(d.max_drawdown_pct / d.risk_per_trade) <= 4 ? `<br>⚠️ Schon nach ca. ${Math.floor(d.max_drawdown_pct / d.risk_per_trade)} Verlusten in Folge greift die Notbremse „Max. Rückgang“.` : ""}`);
   set("ex-max_position_pct", `Eine Position ist höchstens <b>${usd(B * Math.min(d.max_position_pct, lev))}</b> gross${fut ? ` und bindet dabei höchstens ${usd(B * Math.min(d.max_position_pct, lev) / lev)} Margin` : ""}.${d.max_position_pct > lev ? `<br>⚠️ Mit ${lev}x ${fut ? "Hebel" : "(Spot)"} sind höchstens ${lev * 100} % möglich.` : ""}`);
   set("ex-max_open_positions", `Mit ${s.symbols.length} Coin(s) ausgewählt: ${d.max_open_positions >= s.symbols.length ? "jeder Coin kann gleichzeitig eine Position haben." : `höchstens ${d.max_open_positions} davon gleichzeitig.`}`);
@@ -1108,7 +1122,7 @@ function renderAreasOv(s) {
     const totPct = a.start_equity ? a.total_pnl / a.start_equity * 100 : 0;
     const ps = !a.enabled ? "<span style='color:var(--warning)'>pausiert</span>" : a.paused_reason ? "<span style='color:var(--warning)'>Tagespause</span>" : "";
     return `<div class="card acard">${head}
-      <div class=nums><div><div class=l>Bot-Kapital</div><div class="v num">${fmt(a.equity)}</div><div class=l>${a.max_capital > 0 ? "max. " + fmt(a.max_capital, 0) + " " + q : "ganzes Wallet"}</div></div>
+      <div class=nums><div><div class=l>Bot-Kapital</div><div class="v num">${fmt(a.equity)}</div><div class=l>${a.max_capital > 0 ? "Topf " + fmt(a.pot ?? a.max_capital, 0) + " " + q : "ganzes Wallet"}${a.reserved > 0 ? " · " + fmt(a.reserved) + " beiseite" : ""}</div></div>
         <div><div class=l>Gewinn gesamt</div><div class="v num ${cls(a.total_pnl)}">${signed(a.total_pnl)}</div><div class=l>${totPct.toFixed(1)} % · ${a.closed_trades} Trades</div></div>
         <div><div class=l>Positionen</div><div class="v num">${a.positions.length}</div><div class=l>${a.positions.length ? `<span class="${cls(a.open_pnl)}">${signed(a.open_pnl)}</span> offen` : ps || "max. " + a.limits.max_open_positions}</div></div></div>
       <div class=lims><div>Verlust heute <b class=num>${dl.toFixed(1)} %</b><div class=bar><i style="width:${Math.min(100, dl / dlim * 100)}%"></i></div>Pause ab −${fmt(dlim, 0)} %</div>
@@ -1145,12 +1159,13 @@ function renderOverviewCoins(s) {
   $("ovCoins").innerHTML = rows.join("") || `<div class=empty>Keine Coins aktiv. Unter <button class=linkbtn data-go="einstellungen">Einstellungen</button> einen Bereich einschalten.</div>`;
 }
 function budgetHtml(s) {
-  const q = s.quote_asset || "USDT", w = walletValue(s), B = s.max_capital > 0 ? Math.min(w, s.max_capital) : w, fut = s.market_type === "futures";
+  const q = s.quote_asset || "USDT", w = walletValue(s), B = budgetOf(s, s), fut = s.market_type === "futures";
   const used = s.positions.reduce((a, p) => a + (fut ? p.qty * p.entry / s.leverage : p.cost), 0);
   const pctB = w ? Math.min(100, B / w * 100) : 0;
   const ex = (s.account && s.account.positions) || [];
   return `<dl class="kv num"><dt>Im ${fut ? "Futures" : "Spot"}-Wallet</dt><dd>${usd(w)}</dd>
-    <dt>Davon darf der Bot nutzen</dt><dd><b>${usd(B)}</b>${s.max_capital > 0 ? "" : " (alles)"}</dd>
+    ${s.reserved > 0 ? `<dt>Gewinn beiseitegelegt</dt><dd>${usd(s.reserved)} (wird nicht gehandelt)</dd>` : ""}
+    <dt>Davon darf der Bot nutzen</dt><dd><b>${usd(B)}</b>${s.max_capital > 0 ? "" : s.reserved > 0 ? " (Rest)" : " (alles)"}</dd>
     <dt>In Positionen gebunden</dt><dd>${usd(used)}</dd>
     <dt>Max. Verlust pro Trade</dt><dd>${usd(B * s.limits.risk_per_trade)} (${fmt(s.limits.risk_per_trade * 100, 1)} %)</dd></dl>
     <div class=bar style="height:10px"><i style="width:${pctB}%;background:var(--series-1)"></i></div>
@@ -1217,7 +1232,7 @@ function inBot(c) {
 }
 function futBudget() {
   const f = state && state.markets.futures; if (!f) return null;
-  const budget = f.max_capital > 0 ? f.max_capital : (f.account ? f.account.free_quote : f.equity);
+  const budget = budgetOf(f, f);
   return budget ? budget * Math.min(f.limits.max_position_pct, f.leverage) : null;
 }
 function scanInfo(c, v) {
@@ -1345,7 +1360,7 @@ function renderCoins(s) {
   const dirty = draft.join() !== s.symbols.join();
   $("saveCoins").disabled = !dirty || (!draft.length && s.active);
   // warnings
-  const budget = (s.max_capital > 0 ? s.max_capital : (s.account ? s.account.free_quote : s.equity)) || 0;
+  const budget = budgetOf(s, s) || 0;
   const perPos = budget * Math.min(s.limits.max_position_pct, fut ? s.leverage : 1);
   const w = [];
   if (fut && draft.includes("BTCUSDT") && perPos < 100) w.push(`BTC-Futures verlangen mind. 100 ${q} Positionswert, hier sind höchstens ca. ${fmt(perPos)} möglich. BTC-Signale werden übersprungen.`);
