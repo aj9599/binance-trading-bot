@@ -7,6 +7,31 @@
   "trades": 164,
   "win_rate_pct": 40.2,
   "profit_factor": 2.11,
+  "fee_per_side_pct": 0.1,
+  "skipped_too_small": 0,
+  "settings": {
+    "symbols": [
+      "BTCUSDT",
+      "ETHUSDT"
+    ],
+    "interval": "4h",
+    "start": "2020-01",
+    "end": "2026-11",
+    "equity": 10000,
+    "risk_per_trade": 0.01,
+    "max_position_pct": 0.3,
+    "max_open_positions": 2,
+    "max_daily_loss_pct": 0.03,
+    "max_drawdown_pct": 0.15,
+    "dd_resume_days": 7,
+    "futures": false,
+    "leverage": 1.0,
+    "intrabar": null,
+    "trail_intrabar": false
+  },
+  "drawdown_stops": [],
+  "short_trades": 0,
+  "short_pnl": 0.0,
   "buy_hold_return_pct": 952.1,
   "buy_hold_max_drawdown_pct": -79.6
 }
