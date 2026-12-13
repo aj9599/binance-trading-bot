@@ -78,6 +78,10 @@
   .tabs button { border: 0; background: transparent; padding: 5px 10px; font-size: 12px; color: var(--text-secondary); border-radius: 8px; text-transform: none; letter-spacing: 0; }
   .tabs button.on { background: var(--surface-3); color: var(--text-primary); }
   .chart-wrap { position: relative; height: 270px; }
+  .card h2.rangeh { flex-wrap: wrap; row-gap: 10px; }
+  .rangeinfo { font-size: 13px; color: var(--text-secondary); margin: -6px 0 8px; min-height: 18px; }
+  .rangenote { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
+  .rangenote:empty { display: none; }
   svg { display: block; width: 100%; height: 100%; overflow: visible; }
   .tip { position: absolute; pointer-events: none; background: var(--surface-3); border: 1px solid var(--border); border-radius: 10px;
          padding: 7px 11px; font-size: 13px; white-space: nowrap; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.35); }
@@ -362,6 +366,8 @@
     main { padding: 14px 12px 40px; gap: 14px; }
     .card { padding: 16px; } .hero .big { font-size: 38px; }
     .chart-wrap { height: 220px; }
+    .card h2.rangeh .tabs { margin-left: 0; width: 100%; justify-content: space-between; }
+    .card h2.rangeh .tabs button { padding: 5px 4px; flex: 1; white-space: nowrap; }
     .hide-sm { display: none; }
     table { font-size: 13px; }
     .events div { grid-template-columns: 1fr; gap: 2px; }
@@ -404,8 +410,10 @@
       </div>
     </div>
     <div class="card">
-      <h2>Verlauf <span class="tabs" id="range"><button data-h="24">24 Std</button><button data-h="168">7 Tage</button><button data-h="720">30 Tage</button><button data-h="0" class="on">Alles</button></span></h2>
+      <h2 class="rangeh">Verlauf <span class="tabs" id="range"><button data-h="4">4h</button><button data-h="8">8h</button><button data-h="12">12h</button><button data-h="24">24h</button><button data-h="168">7 T</button><button data-h="720">30 T</button><button data-h="0" class="on">Alles</button></span></h2>
+      <div class="rangeinfo" id="rangeInfo"></div>
       <div class="chart-wrap" id="chartWrap"><svg id="chart" role="img" aria-label="Kontostand des Bots über die Zeit"></svg><div class="tip" id="tip"></div></div>
+      <div class="rangenote" id="rangeNote"></div>
     </div>
   </section>
 
@@ -547,7 +555,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const LOC = "de-CH";
-let state = null, eqRows = [], rangeH = 0, lastTrades = [], lastEvents = [], evFilter = "all";
+let state = null, eqRows = [], eqInfo = {}, rangeH = 0, lastTrades = [], lastEvents = [], evFilter = "all";
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
@@ -580,8 +588,9 @@ const coin = sym => { const a = sym.length > 5 ? sym.replace(/(USDT|USDC)$/, "")
 
 async function refresh() {
   try {
-    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity"), api("/api/trades"), api("/api/events?limit=300")]);
-    state = s; eqRows = eq;
+    const rh = rangeH;
+    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity?hours=" + rh), api("/api/trades"), api("/api/events?limit=300")]);
+    state = s; if (rh === rangeH) setEq(eq);
     $("vtag").textContent = s.version ? "v" + s.version : "";
     const q = s.quote_asset || "USDT";
     const narrow = innerWidth < 600;
@@ -1479,26 +1488,60 @@ $("updYes").onclick = async () => {
 loadUpdate(); setInterval(() => { if (!updPolling) loadUpdate(); }, 60000);
 
 let points = [];
+const durTxt = sec => sec < 3600 ? Math.max(1, Math.round(sec / 60)) + " Min" : sec < 2 * 86400 ? Math.round(sec / 3600) + " Std" : Math.round(sec / 86400) + " Tage";
+const RANGE_TXT = { 4: "4 Std", 8: "8 Std", 12: "12 Std", 24: "24 Std", 168: "7 Tagen", 720: "30 Tagen" };
+function setEq(eq) { eqRows = (eq && eq.rows) || []; eqInfo = eq || {}; }
+async function loadEq() { const rh = rangeH; try { const eq = await api("/api/equity?hours=" + rh); if (rh === rangeH) setEq(eq); } catch {} drawChart(); }
+function niceStep(span, n) {   // time between x labels: a round number of minutes/hours/days
+  const steps = [900, 1800, 3600, 7200, 4 * 3600, 6 * 3600, 12 * 3600, 86400, 2 * 86400, 7 * 86400, 14 * 86400, 30 * 86400];
+  return steps.find(st => span / st <= n) || steps[steps.length - 1];
+}
 function drawChart() {
   const svg = $("chart"), W = svg.clientWidth, H = svg.clientHeight;
-  const small = W < 520, pad = { l: small ? 46 : 58, r: 10, t: 12, b: 30 }, fs = 12, ink = "#98a1b3";
+  const small = W < 520, pad = { l: small ? 46 : 58, r: 10, t: 12, b: 30 }, fs = 12, ink = "#98a1b3", q = state ? state.quote_asset || "USDT" : "USDT";
+  const now = eqInfo.now || Date.now() / 1000, first = eqInfo.first_ts;
   let rows = eqRows;
-  if (rangeH && rows.length) { const cut = Date.now() / 1000 - rangeH * 3600; rows = rows.filter(r => r.ts >= cut); }
-  if (rows.length < 2) { points = []; svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="${ink}" font-size="14" text-anchor="middle">Der Verlauf erscheint nach ein paar Minuten.</text>`; return; }
+  const short = rangeH && first && now - first < rangeH * 3600 - 600;   // less history than the range asks for
+  $("rangeNote").textContent = !first ? "" : short
+    ? `Der Bot zeichnet erst seit ${dt(first)} auf (${durTxt(now - first)}). Der schraffierte Teil links ist die Zeit davor.`
+    : !rangeH ? `Alles seit ${dt(first)} (${durTxt(now - first)}).` : "";
+  if (rows.length < 2) { points = []; $("rangeInfo").textContent = "";
+    svg.innerHTML = `<text x="${W / 2}" y="${H / 2}" fill="${ink}" font-size="14" text-anchor="middle">${first ? "In diesem Zeitraum gibt es noch keinen Verlauf." : "Der Verlauf erscheint nach ein paar Minuten."}</text>`; return; }
   const xs = rows.map(r => r.ts), ys = rows.map(r => r.equity);
-  const x0 = xs[0], x1 = xs[xs.length - 1];
+  // x axis covers the whole chosen range, so 4 Std and 7 Tage really look different
+  const x0 = rangeH ? now - rangeH * 3600 : xs[0], x1 = rangeH ? now : Math.max(xs[xs.length - 1], now);
+  const chg = ys[ys.length - 1] - ys[0], chgPct = ys[0] ? chg / ys[0] * 100 : 0;
+  $("rangeInfo").innerHTML = `<span style="color:${chg > 0 ? "var(--good)" : chg < 0 ? "var(--critical)" : "inherit"}" class=num>${signed(chg)} ${q} (${chg >= 0 ? "+" : "−"}${fmt(Math.abs(chgPct))} %)</span> ${rangeH ? (short ? "seit Aufzeichnungsbeginn" : "in den letzten " + RANGE_TXT[rangeH]) : "insgesamt"}`;
   let y0 = Math.min(...ys), y1 = Math.max(...ys); const m = (y1 - y0) * 0.12 || Math.max(y1 * 0.01, 0.5); y0 -= m; y1 += m;
   if (Math.min(...ys) >= 0) y0 = Math.max(0, y0);
   const yd = y1 - y0 < 20 ? 2 : 0;
   const X = v => pad.l + (v - x0) / (x1 - x0 || 1) * (W - pad.l - pad.r), Y = v => pad.t + (1 - (v - y0) / (y1 - y0)) * (H - pad.t - pad.b);
   points = rows.map(r => ({ x: X(r.ts), y: Y(r.equity), r }));
-  let g = `<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#338ced" stop-opacity=".28"/><stop offset="1" stop-color="#338ced" stop-opacity="0"/></linearGradient></defs>`;
+  let g = `<defs><linearGradient id="fill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#338ced" stop-opacity=".28"/><stop offset="1" stop-color="#338ced" stop-opacity="0"/></linearGradient>` +
+    `<pattern id="nodata" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#1f2430" stroke-width="3"/></pattern></defs>`;
+  if (xs[0] - x0 > (x1 - x0) * 0.03) {   // nothing recorded yet in this part of the range
+    const xe = X(xs[0]);
+    g += `<rect x="${pad.l}" y="${pad.t}" width="${xe - pad.l}" height="${H - pad.t - pad.b}" fill="url(#nodata)"/>`;
+    if (xe - pad.l > 90) g += `<text x="${(pad.l + xe) / 2}" y="${pad.t + 18}" fill="#6b7385" font-size="12" text-anchor="middle">noch keine Daten</text>`;
+  }
   for (let i = 0; i <= 4; i++) { const v = y0 + (y1 - y0) * i / 4, yy = Y(v);
     g += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="#1f2430" stroke-width="1"/><text x="${pad.l - 8}" y="${yy + 4}" fill="${ink}" font-size="${fs}" text-anchor="end">${fmt(v, yd)}</text>`; }
-  const span = x1 - x0, xfmt = span > 2 * 86400 ? { day: "numeric", month: "short" } : { hour: "2-digit", minute: "2-digit" };
-  const nx = small ? 2 : 4;
-  for (let i = 0; i <= nx; i++) { const v = x0 + span * i / nx;
-    g += `<text x="${X(v)}" y="${H - 8}" fill="${ink}" font-size="${fs}" text-anchor="${i === 0 ? "start" : i === nx ? "end" : "middle"}">${dt(v, xfmt)}</text>`; }
+  const span = x1 - x0, hours = (state && state.interval && parseInt(state.interval)) || 4;
+  if (span <= 2 * 86400 && /h$/.test((state && state.interval) || "4h")) {   // candle borders (Binance candles start at 00:00 UTC)
+    const c = hours * 3600;
+    for (let t = Math.ceil(x0 / c) * c; t < x1; t += c)
+      g += `<line x1="${X(t)}" x2="${X(t)}" y1="${pad.t}" y2="${H - pad.b}" stroke="#2a3140" stroke-width="1" stroke-dasharray="2 4"/>`;
+  }
+  // x labels on round times; dates once the range is longer than half a day
+  const step = niceStep(span, small ? 4 : 7), withDate = span > 12 * 3600, dateOnly = step >= 86400;
+  const off = new Date().getTimezoneOffset() * 60, lab = [];
+  for (let t = Math.ceil((x0 - off) / step) * step + off; t <= x1; t += step) lab.push(t);
+  // ranges over half a day: the date at midnight, times in between; a time-only range never hides which day it is (tooltip)
+  const label = v => { const midnight = (v - off) % 86400 === 0;
+    return dateOnly || (withDate && midnight) ? dt(v, { day: "numeric", month: "short" }) : dt(v, { hour: "2-digit", minute: "2-digit" }); };
+  for (const v of lab) { const xx = X(v); if (xx < pad.l + 20 || xx > W - pad.r - 20) continue;
+    const bold = withDate && !dateOnly && (v - off) % 86400 === 0;
+    g += `<line x1="${xx}" x2="${xx}" y1="${H - pad.b}" y2="${H - pad.b + 4}" stroke="${ink}" stroke-width="1"/><text x="${xx}" y="${H - 8}" fill="${bold ? "#c9d1d9" : ink}" font-size="${fs}" text-anchor="middle">${label(v)}</text>`; }
   const d = points.map((p, i) => (i ? "L" : "M") + p.x.toFixed(1) + "," + p.y.toFixed(1)).join("");
   const area = d + `L${points[points.length - 1].x.toFixed(1)},${H - pad.b}L${points[0].x.toFixed(1)},${H - pad.b}Z`;
   const last = points[points.length - 1];
@@ -1524,7 +1567,7 @@ $("chartWrap").addEventListener("mouseleave", hideTip);
 $("chartWrap").addEventListener("touchmove", e => showTip(e.touches[0].clientX), { passive: true });
 $("chartWrap").addEventListener("touchend", () => setTimeout(hideTip, 1500));
 $("range").addEventListener("click", e => { const b = e.target.closest("button"); if (!b) return;
-  rangeH = +b.dataset.h; [...$("range").children].forEach(x => x.classList.toggle("on", x === b)); drawChart(); });
+  rangeH = +b.dataset.h; [...$("range").children].forEach(x => x.classList.toggle("on", x === b)); loadEq(); });
 
 $("toggle").onclick = async () => { if (state) { await api("/api/bot", { method: "POST", body: JSON.stringify({ enabled: !state.enabled }) }); refresh(); } };
 $("kill").onclick = () => $("killModal").style.display = "flex";

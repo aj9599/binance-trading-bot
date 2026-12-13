@@ -197,18 +197,34 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
         }
 
     @app.get("/api/equity", dependencies=[Depends(auth)])
-    def equity(market: str = "all", limit: int = 5000):
-        """Equity over time for one area, or the sum of the areas in use (each carried forward)."""
-        if market != "all":
-            m = market_of(market)
-            return stores[m].q("SELECT ts, equity FROM equity ORDER BY ts DESC LIMIT ?", (limit,))[::-1]
-        rows = sorted((r["ts"], m, r["equity"]) for m in MKTS if in_use(m)
-                      for r in stores[m].q("SELECT ts, equity FROM equity ORDER BY ts DESC LIMIT ?", (limit,)))
-        last, out = {}, []
-        for ts, m, e in rows:
+    def equity(market: str = "all", hours: float = 0, points: int = 600):
+        """Equity over the last `hours` (0 = everything) for one area, or the sum of the areas in use.
+
+        The bot stores a value every ~30 s, so the rows are thinned to about `points` buckets
+        (last value per bucket). `first_ts` is the oldest value stored, so the chart can say
+        when there is less history than the chosen range.
+        """
+        now = time.time()
+        mkts = [market_of(market)] if market != "all" else [m for m in MKTS if in_use(m)]
+        firsts = [r["t"] for m in mkts for r in stores[m].q("SELECT MIN(ts) AS t FROM equity") if r["t"]]
+        first = min(firsts) if firsts else None
+        since = now - hours * 3600 if hours > 0 else (first or now)
+        start = max(since, first or since)
+        bucket = max(1.0, (now - start) / max(10, min(points, 5000)))
+        series, seed = [], {}
+        for m in mkts:
+            before = stores[m].q("SELECT equity FROM equity WHERE ts < ? ORDER BY ts DESC LIMIT 1", (since,))
+            if before:
+                seed[m] = before[0]["equity"]   # carried forward so the "all" sum doesn't dip at the start
+            # SQLite returns the row of MAX(ts) for the bare column: the last value in each bucket
+            series += [(r["ts"], m, r["equity"]) for r in stores[m].q(
+                "SELECT MAX(ts) AS ts, equity FROM equity WHERE ts >= ? GROUP BY CAST(ts / ? AS INTEGER) ORDER BY ts",
+                (since, bucket))]
+        last, rows = dict(seed), []
+        for ts, m, e in sorted(series):
             last[m] = e
-            out.append({"ts": ts, "equity": sum(last.values())})
-        return out[-limit:]
+            rows.append({"ts": ts, "equity": sum(last.values())})
+        return {"rows": rows, "first_ts": first, "since": since if hours > 0 else None, "now": now}
 
     def merged(sql_tail, limit):
         rows = [r | {"market": m} for m in MKTS for r in stores[m].q(sql_tail, (limit,))]

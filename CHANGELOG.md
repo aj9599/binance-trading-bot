@@ -3,6 +3,14 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.5.0 – 13.12.2026
+- Behoben: Der Verlauf auf der Übersicht zeigte bei 24 Std, 7 Tage, 30 Tage und Alles immer nur etwa den letzten Tag. Der Bot speichert alle 30 Sekunden einen Wert, und das Dashboard holte nur die neuesten 5000 davon. Jetzt kommt immer der ganze gewählte Zeitraum
+- Neu: Zeiträume 4h, 8h und 12h. 4h entspricht genau einer Kerze
+- Gestrichelte Linien im Diagramm zeigen bei kurzen Zeiträumen, wo eine neue 4h-Kerze beginnt
+- Die Zeitachse zeigt bei längeren Zeiträumen das Datum, bei kurzen die Uhrzeit, und die Beschriftung liegt auf runden Zeiten
+- Gibt es noch weniger Verlauf als der Zeitraum, ist der Teil ohne Daten schraffiert, und darunter steht, seit wann der Bot aufzeichnet
+- Über dem Diagramm steht, wie viel der Kontostand im gewählten Zeitraum gewonnen oder verloren hat
+
 ## 2.4.0 – 13.12.2026
 - Neu: Einstellung „Gewinn beiseitelegen“ pro Bereich (Spot und Futures getrennt). Von jedem Trade mit Gewinn wird der eingestellte Anteil beiseitegelegt. Er bleibt im Wallet, der Bot handelt aber nicht mehr damit. Der Rest bleibt zum Weiterhandeln
 - Beispiel mit 60 %: Topf 25 USDT, ein Trade bringt 10 USDT Gewinn. 6 USDT werden beiseitegelegt, der Topf wächst auf 29 USDT
