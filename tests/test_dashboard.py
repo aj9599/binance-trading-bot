@@ -123,3 +123,23 @@ def test_sessions_end_when_the_token_changes(tmp_path):
     c2 = TestClient(create_app(cfg, st, price_fn=ex.price, ex=ex))
     c2.cookies = c.cookies
     assert c2.get("/api/status").status_code == 401
+
+
+def test_status_has_change_markers(tmp_path):
+    c, st, *_ = client(tmp_path)
+    h = {"X-Token": "tok"}
+    a = c.get("/api/status", headers=h).json()["latest"]
+    st.log("neu")
+    b = c.get("/api/status", headers=h).json()["latest"]
+    assert a["events"] != b["events"] and a["trades"] == b["trades"]
+
+
+def test_pwa_files(tmp_path):
+    import json
+    c, *_ = client(tmp_path)
+    m = json.loads(c.get("/manifest.webmanifest").content)
+    assert m["id"] and m["scope"] == "/" and m["lang"].startswith("de")
+    assert any(i.get("purpose") == "maskable" for i in m["icons"])
+    assert c.get("/icon-maskable-512.png").status_code == 200
+    r = c.get("/sw.js")
+    assert r.status_code == 200 and "no-cache" in r.headers["cache-control"]

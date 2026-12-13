@@ -24,6 +24,7 @@ STATIC = {  # path -> (file, media type)
     "icon-192.png": ("static/icon-192.png", "image/png"),
     "icon-512.png": ("static/icon-512.png", "image/png"),
     "manifest.webmanifest": ("static/manifest.webmanifest", "application/manifest+json"),
+    "icon-maskable-512.png": ("static/icon-maskable-512.png", "image/png"),
 }
 COOKIE = "bot_session"
 SESSION_DAYS = 365
@@ -81,10 +82,16 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             return engines[m].ex
         return ex if m == cfg.market else None
 
-    def price(m, symbol):
-        if price_fn and m not in engines:
-            return price_fn(symbol)
-        return client(m).price(symbol)
+    price_cache: dict = {}
+
+    def price(m, symbol, max_age=10):
+        """Live price, shared for 10 s: several open dashboards don't multiply Binance requests."""
+        hit = price_cache.get((m, symbol))
+        if hit and time.time() - hit[0] < max_age:
+            return hit[1]
+        px = price_fn(symbol) if price_fn and m not in engines else client(m).price(symbol)
+        price_cache[(m, symbol)] = (time.time(), px)
+        return px
 
     def symbols(m):
         s = stores[m].get("symbols")
@@ -130,6 +137,12 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             new_session(response)
             return
         raise HTTPException(401, "bad token")
+
+    @app.get("/sw.js")
+    def service_worker():
+        # served from the root so it may handle the whole page; never cached, so updates reach the phone
+        return FileResponse(HERE / "static/sw.js", media_type="text/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
 
     @app.get("/healthz")
     def healthz():
@@ -241,6 +254,9 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             "closed_trades": closed, "win_rate": wins / closed * 100 if closed else None,
             "positions": [p for a in mk.values() for p in a["positions"]],
             "markets": mk,
+            # change markers: the page fetches trades/events only when these move
+            "latest": {t: ",".join(f"{m}:{stores[m].q(f'SELECT MAX(id) AS i FROM {t}')[0]['i'] or 0}" for m in stores)
+                       for t in ("trades", "events")},
         }
 
     @app.get("/api/equity", dependencies=[Depends(auth)])

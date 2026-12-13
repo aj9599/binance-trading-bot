@@ -372,6 +372,7 @@
     table { font-size: 13px; }
     .events div { grid-template-columns: 1fr; gap: 2px; }
   }
+.offline-bar { position: sticky; top: 0; z-index: 50; background: #5c3b00; color: #ffd27a; text-align: center; padding: 8px 12px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -556,10 +557,12 @@
 const $ = id => document.getElementById(id);
 const LOC = "de-CH";
 let state = null, eqRows = [], eqInfo = {}, rangeH = 4, lastTrades = [], lastEvents = [], evFilter = "all";
+let seen = {}, eqAt = 0, eqRange = null;   // fetch trades/events only when they change, the chart once a minute
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
   if (r.status === 401) { $("loginModal").style.display = "flex"; setTimeout(() => $("tokenInput").focus(), 50); throw new Error("auth"); }
+  if (path === "/api/status") showOffline(r.headers.get("X-Offline") ? +r.headers.get("X-Saved-At") : null);
   return r.json();
 }
 const fmt = (v, d = 2) => v == null ? "–" : Number(v).toLocaleString(LOC, { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -589,8 +592,14 @@ const coin = sym => { const a = sym.length > 5 ? sym.replace(/(USDT|USDC)$/, "")
 async function refresh() {
   try {
     const rh = rangeH;
-    const [s, eq, trades, events] = await Promise.all([api("/api/status"), api("/api/equity?hours=" + rh), api("/api/trades"), api("/api/events?limit=300")]);
-    state = s; if (rh === rangeH) setEq(eq);
+    const s = await api("/api/status"), lt = s.latest || {};
+    const needEq = rh !== eqRange || Date.now() - eqAt > 60000;
+    const [eq, trades, events] = await Promise.all([
+      needEq ? api("/api/equity?hours=" + rh) : null,
+      !seen.trades || lt.trades !== seen.trades ? api("/api/trades") : lastTrades,
+      !seen.events || lt.events !== seen.events ? api("/api/events?limit=300") : lastEvents]);
+    seen = { trades: lt.trades || "-", events: lt.events || "-" };
+    state = s; if (eq) { eqAt = Date.now(); eqRange = rh; if (rh === rangeH) setEq(eq); }
     $("vtag").textContent = s.version ? "v" + s.version : "";
     const q = s.quote_asset || "USDT";
     const narrow = innerWidth < 600;
@@ -1581,7 +1590,14 @@ $("loginForm").onsubmit = async e => {
 };
 window.addEventListener("resize", drawChart);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
-refresh(); setInterval(refresh, 10000);
+function showOffline(savedAt) {
+  let el = $("offlineBar");
+  if (!savedAt) { if (el) el.remove(); return; }
+  if (!el) { el = document.createElement("div"); el.id = "offlineBar"; el.className = "offline-bar"; document.body.prepend(el); }
+  el.textContent = "Bot nicht erreichbar, letzter Stand: " + dt(savedAt);
+}
+if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});
+refresh(); setInterval(() => { if (!document.hidden) refresh(); }, 10000);   // no polling while the app is in the background
 </script>
 </body>
 </html>

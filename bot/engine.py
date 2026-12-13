@@ -697,6 +697,9 @@ class Engine:
         self.snapshot_account()
         equity, free_quote = self.equity()
         self.st.add_equity(equity)
+        if time.time() - getattr(self, "_pruned", 0) > 3600:   # once an hour: thin out old chart values
+            self._pruned = time.time()
+            self.st.prune_equity()
         self.st.set("last_equity", equity)
         withdraw = (self.st.get("withdraw_until") or 0) > time.time()
         if withdraw:
