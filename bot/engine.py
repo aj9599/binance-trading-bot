@@ -20,6 +20,10 @@ from .strategy import add_indicators, initial_stop, trailed_stop
 CRASH_GAP = 0.01   # spot: market-sell if price is this far below a stop that did not fill
 FUTURES_FEE = 0.0005   # taker fee estimate, only used until the exact fee is known
 LIVE_STOP = ("NEW", "TRIGGERING")   # futures algo stop states that still protect the position
+SPOT_FEE = 0.001       # spot taker fee estimate, only used when the exact fee cannot be read
+PENDING_GRACE = 120    # seconds a lost spot buy may stay unknown at Binance before it counts as not placed
+MAX_CANDLE_TRIES = 5  # failed attempts on one candle before its action is given up (about 2.5 min)
+FINAL_STATES = ("FILLED", "CANCELED", "EXPIRED", "EXPIRED_IN_MATCH", "REJECTED")
 
 
 class Engine:
@@ -29,6 +33,7 @@ class Engine:
         settings.apply(cfg, store)
         self._synced = False
         self._last_err, self._last_err_at = None, 0.0
+        self._coin_err = {}
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
@@ -150,9 +155,9 @@ class Engine:
 
     def open_position(self, symbol, side, df, equity, free_quote):
         word = "Kaufsignal" if side == "long" else "Short-Signal"
-        if len(self.st.positions()) >= self.cfg.risk.max_open_positions:
+        if len(self.st.positions()) + len(self.pending_buys()) >= self.cfg.risk.max_open_positions:
             return f"{word}, aber schon {self.cfg.risk.max_open_positions} Position(en) offen (Maximum)."
-        atr_now = df["atr"].iloc[-1]
+        atr_now = float(df["atr"].iloc[-1])
         price = self.ex.price(symbol)
         stop = initial_stop(price, atr_now, self.cfg.strategy, side)
         lev = self.cfg.leverage if self.cfg.futures else 1
@@ -163,9 +168,10 @@ class Engine:
                    f"{self.cfg.quote_asset}, Binance verlangt mind. {float(f['min_notional']):.0f}.")
             self.st.log(f"{symbol}: {msg}", "warn")
             return msg
+        o = None
         if self.cfg.futures:
             self.ex.prepare(symbol, lev)
-            o, net_qty, avg = None, 0.0, 0.0
+            net_qty, avg = 0.0, 0.0
             try:
                 o = self.ex.market(symbol, "BUY" if side == "long" else "SELL", qty)
                 net_qty, avg = float(o.get("executedQty") or 0), float(o.get("avgPrice") or 0)
@@ -179,15 +185,41 @@ class Engine:
                 net_qty, avg = abs(pos["amt"]), pos["entry"] or price
             cost = net_qty * avg * (1 + FUTURES_FEE)     # provisional, exact fees below
         else:
-            order = self.ex.market_buy(symbol, qty)
+            cid = f"tb{symbol[:8]}{int(time.time() * 1000)}"
+            # remembered BEFORE the order goes out: if the answer is lost (timeout, NAS reboot), the next
+            # loop looks the order up by this id and takes over whatever was bought
+            self._set_pending(symbol, {"cid": cid, "atr": atr_now, "side": side, "at": time.time()})
+            try:
+                order = self.ex.market_buy(symbol, qty, client_id=cid)
+            except Exception as e:
+                if isinstance(e, BinanceError) and " -> 4" in str(e) and not any(
+                        c in str(e) for c in ("-1006", "-1007")):
+                    self._set_pending(symbol, None)      # HTTP 4xx: Binance refused the order, nothing was bought
+                    raise
+                # timeout, connection lost or a 5xx answer: the order may still have filled
+                self.st.log(f"{symbol}: Antwort auf die Kauf-Order fehlt ({e}). Der Bot prüft bei Binance, "
+                            "ob gekauft wurde.", "warn")
+                try:
+                    res = self.resolve_pending_buy(symbol)
+                except Exception:
+                    res = None                           # still unclear: checked again in the next loop
+                return res or f"{word}: Antwort auf die Kauf-Order fehlt. Der Bot prüft bei Binance, ob gekauft wurde."
+            if not float(order.get("executedQty") or 0):
+                self._set_pending(symbol, None)
+                return f"{word}, aber die Order wurde nicht ausgeführt."
             avg, net_qty, cost = fill_summary(order, f["base"])
             net_qty = float(self.ex.round_qty(symbol, net_qty))
+        return self._enter(symbol, side, net_qty, avg, cost, atr_now, o)
+
+    def _enter(self, symbol, side, net_qty, avg, cost, atr_now, futures_order=None):
+        """Track a filled entry and protect it with a stop."""
         p = dict(symbol=symbol, side=side, qty=net_qty, entry=avg, stop=initial_stop(avg, atr_now, self.cfg.strategy, side),
                  high=avg, cost=cost, opened_at=time.time(), stop_order_id=None)
         self.st.save_position(p)                         # saved before anything else can fail
-        if self.cfg.futures and o is not None:
+        self._set_pending(symbol, None)                  # only now: the coins are tracked
+        if self.cfg.futures and futures_order is not None:
             try:
-                fill = self.ex.order_fills(symbol, o["orderId"])
+                fill = self.ex.order_fills(symbol, futures_order["orderId"])
                 if fill["qty"]:
                     p["qty"], p["entry"] = fill["qty"], fill["avg"]
                     p["cost"] = fill["qty"] * fill["avg"] + fill["fee"]
@@ -207,11 +239,60 @@ class Engine:
         return (f"GEKAUFT {net_qty} zu {avg:.2f}" if side == "long" else
                 f"SHORT eröffnet: {net_qty} zu {avg:.2f}") + f", Stop-Loss bei {stop:.2f}."
 
+    # --- spot buys whose answer was lost -------------------------------------
+    def pending_buys(self) -> dict:
+        return self.st.get("pending_buys") or {}
+
+    def _set_pending(self, symbol, value):
+        pend = self.pending_buys()
+        if value is None:
+            pend.pop(symbol, None)
+        else:
+            pend[symbol] = value
+        self.st.set("pending_buys", pend)
+
+    def resolve_pending_buy(self, symbol) -> str | None:
+        """Look up a spot buy whose answer never arrived. If it filled, take the coins over and set the stop.
+
+        Returns a decision text once it is settled, None while it is still unclear (tried again next loop).
+        Errors while asking Binance are raised: the entry stays pending, nothing is guessed."""
+        b = self.pending_buys().get(symbol)
+        if not b:
+            return None
+        o = self.ex.order_by_client_id(symbol, b["cid"])
+        if o is None:
+            if time.time() - b["at"] < PENDING_GRACE:   # Binance can need a moment to list a new order
+                return None
+            self._set_pending(symbol, None)
+            self.st.log(f"{symbol}: Kauf-Order ist bei Binance nicht vorhanden, es wurde nichts gekauft.", "warn")
+            return "Kaufsignal, aber die Order wurde nicht ausgeführt."
+        if o["status"] not in FINAL_STATES:
+            return None
+        executed = float(o.get("executedQty") or 0)
+        if executed <= 0:
+            self._set_pending(symbol, None)
+            return "Kaufsignal, aber die Order wurde nicht ausgeführt."
+        base = self.ex.filters(symbol)["base"]
+        try:
+            fee = sum(float(t["commission"]) for t in self.ex.order_trades(symbol, o["orderId"])
+                      if t["commissionAsset"] == base)
+        except Exception:
+            fee = executed * SPOT_FEE                     # assume the fee was taken in the coin (safe side)
+        quote = float(o["cummulativeQuoteQty"])
+        net_qty = float(self.ex.round_qty(symbol, executed - fee))
+        self.st.log(f"{symbol}: Kauf-Order wurde doch ausgeführt ({executed} {base}). Der Bot übernimmt die "
+                    "Position und setzt den Stop-Loss.", "warn")
+        res = self._enter(symbol, b.get("side", "long"), net_qty, quote / executed, quote, b["atr"])
+        if b["at"] <= (self.st.get("killed_at") or 0) and symbol in self.st.positions():
+            self.close_position(symbol, "kill")          # the emergency stop came after this buy was sent
+            return "Kauf-Order wurde nach dem Notstopp doch ausgeführt: Position sofort wieder geschlossen."
+        return res
+
     def close_position(self, symbol, reason):
         p = self.st.positions()[symbol]
-        if p["stop_order_id"]:
-            self.ex.cancel(symbol, p["stop_order_id"])
         if self.cfg.futures:
+            if p["stop_order_id"]:
+                self.ex.cancel(symbol, p["stop_order_id"])
             amt = self.ex.position_amt(symbol)
             if amt == 0:
                 self._futures_closed(symbol, p, "stop")
@@ -225,14 +306,45 @@ class Engine:
             self._record_exit(symbol, p, fill["qty"] or float(qty), fill["avg"] or float(o["avgPrice"]),
                               fill["quote"], reason, pnl)
             return
+        if p["stop_order_id"]:
+            p = self._spot_stop_after_cancel(symbol, p)
+            if p is None:
+                return                                   # the stop had already sold everything
         f = self.ex.filters(symbol)
+        sells = self.st.get("pending_sells") or {}
+        if symbol in sells:
+            # an earlier sale's answer was lost: settle it first, never sell a second time blindly
+            o = self.ex.order_by_client_id(symbol, sells[symbol]["cid"])
+            if o is None and time.time() - sells[symbol]["at"] < PENDING_GRACE:
+                raise BinanceError(f"{symbol}: Verkauf von vorhin noch nicht bei Binance sichtbar, warte.")
+            if o is not None and o["status"] not in FINAL_STATES:
+                raise BinanceError(f"{symbol}: Verkauf von vorhin ist noch nicht abgeschlossen ({o['status']}).")
+            sells.pop(symbol)
+            self.st.set("pending_sells", sells)
+            if o is not None and float(o.get("executedQty") or 0) > 0:
+                o["status"] = "FILLED" if float(o["executedQty"]) >= p["qty"] * 0.999 else "CANCELED"
+                o["executedQty"] = str(min(float(o["executedQty"]), p["qty"]))
+                p = self._book_stop_fills(symbol, p, o, reason)
+                if p is None:
+                    return
         free = self.ex.balances().get("_free_" + f["base"], 0.0)
         qty = self.ex.round_qty(symbol, min(p["qty"], free))
         if qty <= 0:
             self.st.log(f"{symbol}: nichts zu verkaufen, Position aus der Liste entfernt.", "warn")
             self.st.drop_position(symbol)
             return
-        order = self.ex.market_sell(symbol, qty)
+        cid = f"ts{symbol[:8]}{int(time.time() * 1000)}"
+        sells[symbol] = {"cid": cid, "at": time.time()}
+        self.st.set("pending_sells", sells)              # remembered before the order goes out
+        try:
+            order = self.ex.market_sell(symbol, qty, client_id=cid)
+        except BinanceError as e:
+            if " -> 4" in str(e) and not any(c in str(e) for c in ("-1006", "-1007")):
+                sells.pop(symbol)                        # refused: nothing was sold
+                self.st.set("pending_sells", sells)
+            raise
+        sells.pop(symbol)
+        self.st.set("pending_sells", sells)
         avg, _, quote = fill_summary(order, f["base"])
         self._record_exit(symbol, p, float(qty), avg, quote, reason)
 
@@ -250,6 +362,48 @@ class Engine:
         what = "VERKAUF" if side == "long" else "SHORT geschlossen:"
         self.st.log(f"{symbol}: {what} {qty} zu {price:.2f} ({reason}), Gewinn {pnl:+.2f} {self.cfg.quote_asset}")
         self.book_result(pnl)
+
+    def _spot_stop_after_cancel(self, symbol, p):
+        """Cancel the spot stop order, then book whatever it had already sold.
+
+        Returns the position that is left (now without a stop order), or None if nothing is left."""
+        self.ex.cancel(symbol, p["stop_order_id"])
+        o = self.ex.get_order(symbol, p["stop_order_id"])
+        p = self._book_stop_fills(symbol, p, o)
+        if p is not None:
+            p["stop_order_id"] = None
+            self.st.save_position(p)
+        return p
+
+    def _book_stop_fills(self, symbol, p, o, reason="stop"):
+        """Book the part of position p that the spot stop order o has sold (o as returned by get_order).
+
+        Returns the remaining position, or None when the stop sold all of it (or only dust is left,
+        which Binance would not let the bot sell or protect anyway)."""
+        sold = float(o.get("executedQty") or 0)
+        if sold <= 0:
+            return p
+        quote = float(o.get("cummulativeQuoteQty") or 0)
+        rest = float(self.ex.round_qty(symbol, max(0.0, p["qty"] - sold)))
+        f = self.ex.filters(symbol)
+        price = quote / sold
+        if o["status"] == "FILLED" or rest < float(f["min_qty"]) or rest * price < float(f["min_notional"]):
+            self._record_exit(symbol, p, sold, price, quote, reason)
+            return None
+        share = sold / p["qty"]
+        pnl = quote - p["cost"] * share
+        p["cost"] -= p["cost"] * share
+        p["qty"] = rest
+        # one write: the smaller quantity together with "no stop order", so this fill can never be
+        # booked twice (the next loop places a stop for the rest)
+        p["stop_order_id"] = None
+        self.st.save_position(p)
+        self.st.add_trade(symbol=symbol, side="SELL", qty=sold, price=price, quote=quote, pnl=pnl, reason=reason)
+        what = "Stop-Loss" if reason == "stop" else "Verkauf"
+        self.st.log(f"{symbol}: {what} hat nur teilweise verkauft ({sold} zu {price:.2f}, Gewinn {pnl:+.2f} "
+                    f"{self.cfg.quote_asset}). Rest {rest} wird weiter verwaltet.", "warn")
+        self.book_result(pnl)
+        return p
 
     def _futures_closed(self, symbol, p, reason):
         """The position is already flat on Binance (stop triggered, liquidated or closed by hand)."""
@@ -290,13 +444,21 @@ class Engine:
             self._protect(symbol, p, p["stop"])
             return
         o = self.ex.get_order(symbol, p["stop_order_id"])
-        if o["status"] == "FILLED":
-            qty, quote = float(o["executedQty"]), float(o["cummulativeQuoteQty"])
-            self._record_exit(symbol, p, qty, quote / qty, quote, "stop")
-        elif o["status"] in ("CANCELED", "EXPIRED", "REJECTED"):
-            self.st.log(f"{symbol}: Stop-Loss-Order war {o['status']}, wird neu gesetzt.", "warn")
-            self._protect(symbol, p, p["stop"])
-        elif o["status"] == "NEW" and self.ex.price(symbol) < p["stop"] * (1 - CRASH_GAP):
+        status = o["status"]
+        if status == "FILLED":
+            self._book_stop_fills(symbol, p, o)
+        elif status in ("CANCELED", "EXPIRED", "EXPIRED_IN_MATCH", "REJECTED"):
+            p = self._book_stop_fills(symbol, p, o)      # it may have sold a part before it ended
+            if p is not None:
+                self.st.log(f"{symbol}: Stop-Loss-Order war {status}, wird neu gesetzt.", "warn")
+                p["stop_order_id"] = None
+                self._protect(symbol, p, p["stop"])
+        elif status == "PARTIALLY_FILLED":
+            # The stop triggered and sold a part; the rest hangs at the limit price below the market.
+            # The exit was decided, so sell the rest at market instead of leaving it unprotected.
+            self.st.log(f"{symbol}: Stop-Loss hat nur teilweise verkauft. Rest wird zum Marktpreis verkauft.", "warn")
+            self.close_position(symbol, "stop")
+        elif status == "NEW" and self.ex.price(symbol) < p["stop"] * (1 - CRASH_GAP):
             # The stop-limit order can no longer fill (price fell through its limit): sell at market.
             self.st.log(f"{symbol}: Kurs ist unter den Stop-Loss gefallen, die Stop-Order hat nicht "
                         "ausgelöst. Notverkauf zum Marktpreis.", "warn")
@@ -309,9 +471,20 @@ class Engine:
         new_stop = trailed_stop(p["stop"], p["high"], last["atr"], self.cfg.strategy, side)
         better = new_stop > p["stop"] * 1.002 if side == "long" else new_stop < p["stop"] * 0.998
         if better:   # threshold avoids churning tiny moves
-            self.ex.cancel(symbol, p["stop_order_id"])
-            p["stop_order_id"] = None
-            self.st.save_position(p)
+            # the old stop may have filled in the meantime: check before replacing it
+            if self.cfg.futures:
+                if p["stop_order_id"]:
+                    self.ex.cancel(symbol, p["stop_order_id"])
+                if self.ex.position_amt(symbol) == 0:
+                    p["stop_order_id"] = None
+                    self._futures_closed(symbol, p, "stop")
+                    return
+                p["stop_order_id"] = None
+                self.st.save_position(p)
+            elif p["stop_order_id"]:
+                p = self._spot_stop_after_cancel(symbol, p)
+                if p is None:
+                    return
             old = p["stop"]
             if self._protect(symbol, p, new_stop):
                 self.st.log(f"{symbol}: Stop-Loss nachgezogen {old:.2f} → {new_stop:.2f}")
@@ -337,7 +510,14 @@ class Engine:
     # --- kill switch --------------------------------------------------------
     def kill(self):
         self.st.set("enabled", False)
+        self.st.set("killed_at", time.time())   # a lost buy from before this is closed once it turns up
         self.st.log("NOTSTOPP: Bot pausiert, alle Bot-Positionen werden geschlossen.", "error")
+        for s in list(self.pending_buys()):
+            try:
+                self.resolve_pending_buy(s)       # take over (and close below) what was bought
+            except Exception as e:
+                self.st.log(f"{s}: Offene Kauf-Order beim Notstopp noch unklar ({e}). "
+                            "Wird geschlossen, sobald Binance antwortet.", "error")
         for s in list(self.st.positions()):
             try:
                 self.close_position(s, "kill")
@@ -499,7 +679,8 @@ class Engine:
 
     def idle(self) -> bool:
         """Area off and nothing open: no calls to Binance at all."""
-        return not self.active() and not self.st.positions() and not self.st.get("kill_requested")
+        return (not self.active() and not self.st.positions() and not self.pending_buys()
+                and not self.st.get("kill_requested"))
 
     def step(self):
         self.apply_settings()
@@ -525,20 +706,44 @@ class Engine:
         can_enter = self.risk_gate(equity) and self.active() and not withdraw
         selected = self.symbols() if self.active() else []
         # also keep managing open positions of coins that were removed from the list
-        for symbol in dict.fromkeys(selected + list(self.st.positions())):
+        errors = []
+        for symbol in dict.fromkeys(selected + list(self.st.positions()) + list(self.pending_buys())):
+            try:
+                self.step_symbol(symbol, selected, can_enter)
+            except Exception as e:     # one coin's problem must not stop the others
+                errors.append(e)
+                msg = f"{type(e).__name__}: {str(e)[:200]}"
+                last = self._coin_err.get(symbol)
+                if not last or last[0] != msg or time.time() - last[1] > 600:   # no log spam every 30 s
+                    self.st.log(f"{symbol}: Fehler bei der Prüfung ({msg}). Wird im nächsten Durchlauf wiederholt.",
+                                "error")
+                    self._coin_err[symbol] = (msg, time.time())
+        if errors:
+            raise errors[0]
+        self.st.set("heartbeat", time.time())
+        self.st.set("connection", {"ok": True, "last_ok": time.time(), "error": None})
+
+    def step_symbol(self, symbol, selected, can_enter):
+        """Manage one coin: settle a lost buy, keep the stop alive, then act once per closed candle."""
+        if symbol in self.pending_buys():
+            res = self.resolve_pending_buy(symbol)
+            if symbol in self.pending_buys():
+                return                                    # still unclear: no other action on this coin
+            if res:
+                self.st.log(f"{symbol}: {res}")
+        p = self.st.positions().get(symbol)
+        if p:
+            self.sync_stop(symbol, p)
             p = self.st.positions().get(symbol)
-            if p:
-                self.sync_stop(symbol, p)
-                p = self.st.positions().get(symbol)
-            df = add_indicators(self.ex.klines(symbol, self.cfg.interval, 500), self.cfg.strategy)
-            if self.cfg.futures and not p:
-                p = self.adopt_unknown(symbol, df)
-            candle = df["time"].iloc[-1].isoformat()
-            if self.st.get(f"last_candle:{symbol}") == candle:
-                self.snapshot_market(symbol, df)
-                continue                      # act once per closed candle
-            self.st.set(f"last_candle:{symbol}", candle)
-            last = df.iloc[-1]
+        df = add_indicators(self.ex.klines(symbol, self.cfg.interval, 500), self.cfg.strategy)
+        if self.cfg.futures and not p:
+            p = self.adopt_unknown(symbol, df)
+        candle = df["time"].iloc[-1].isoformat()
+        if self.st.get(f"last_candle:{symbol}") == candle:
+            self.snapshot_market(symbol, df)
+            return                        # act once per closed candle
+        last = df.iloc[-1]
+        try:
             if p:
                 side = p.get("side") or "long"
                 if last["cross_down"] if side == "long" else last["cross_up"]:
@@ -561,9 +766,9 @@ class Engine:
                     if p:
                         text, action = f"Halten ({what}): Trend intakt. Stop-Loss bei {p['stop']:.2f}.", "hold"
                     else:
-                        text, action = f"{what} geschlossen: Stop-Loss konnte nicht nachgezogen werden.", "sell"
+                        text, action = f"{what} geschlossen: Stop-Loss hat ausgelöst oder konnte nicht nachgezogen werden.", "sell"
             elif symbol not in selected:
-                continue
+                return
             elif can_enter and self.signal_side(last):
                 side = self.signal_side(last)
                 equity, free_quote = self.equity()
@@ -572,12 +777,23 @@ class Engine:
                 action = ("buy" if side == "long" else "short") if ok else "skip"
             else:
                 text, action = self.explain_no_entry(last, can_enter), "wait"
-            decision = {"time": time.time(), "candle": last["time"].timestamp(), "action": action, "text": text}
-            self.snapshot_market(symbol, df, decision)
-            if action in ("wait", "hold"):
-                self.st.log(f"{symbol} {self.cfg.interval}-Prüfung: {text}", "check")
-        self.st.set("heartbeat", time.time())
-        self.st.set("connection", {"ok": True, "last_ok": time.time(), "error": None})
+        except Exception:
+            # retry the same candle in the next loops, but not forever (e.g. a 429 from Binance)
+            tries = self.st.get(f"candle_tries:{symbol}") or {}
+            n = tries.get("n", 0) + 1 if tries.get("candle") == candle else 1
+            self.st.set(f"candle_tries:{symbol}", {"candle": candle, "n": n})
+            if n >= MAX_CANDLE_TRIES:
+                self.st.set(f"last_candle:{symbol}", candle)
+                self.st.log(f"{symbol}: Aktion für diese Kerze {n}-mal fehlgeschlagen, nächster Versuch "
+                            "bei der nächsten Kerze. Offene Positionen bleiben durch ihren Stop-Loss geschützt.", "error")
+            raise
+        # only now: if anything above failed, the same candle is tried again in the next loop
+        # instead of its signal being lost
+        self.st.set(f"last_candle:{symbol}", candle)
+        decision = {"time": time.time(), "candle": last["time"].timestamp(), "action": action, "text": text}
+        self.snapshot_market(symbol, df, decision)
+        if action in ("wait", "hold"):
+            self.st.log(f"{symbol} {self.cfg.interval}-Prüfung: {text}", "check")
 
     def _conn_error(self, msg):
         c = self.st.get("connection") or {}
