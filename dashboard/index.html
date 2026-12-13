@@ -410,7 +410,7 @@
       </div>
     </div>
     <div class="card">
-      <h2 class="rangeh">Verlauf <span class="tabs" id="range"><button data-h="4">4h</button><button data-h="8">8h</button><button data-h="12">12h</button><button data-h="24">24h</button><button data-h="168">7 T</button><button data-h="720">30 T</button><button data-h="0" class="on">Alles</button></span></h2>
+      <h2 class="rangeh">Verlauf <span class="tabs" id="range"><button data-h="4" class="on">4h</button><button data-h="8">8h</button><button data-h="12">12h</button><button data-h="24">24h</button><button data-h="168">7 T</button><button data-h="720">30 T</button><button data-h="0">Alles</button></span></h2>
       <div class="rangeinfo" id="rangeInfo"></div>
       <div class="chart-wrap" id="chartWrap"><svg id="chart" role="img" aria-label="Kontostand des Bots über die Zeit"></svg><div class="tip" id="tip"></div></div>
       <div class="rangenote" id="rangeNote"></div>
@@ -555,7 +555,7 @@
 <script>
 const $ = id => document.getElementById(id);
 const LOC = "de-CH";
-let state = null, eqRows = [], eqInfo = {}, rangeH = 0, lastTrades = [], lastEvents = [], evFilter = "all";
+let state = null, eqRows = [], eqInfo = {}, rangeH = 4, lastTrades = [], lastEvents = [], evFilter = "all";
 
 async function api(path, opts = {}) {
   const r = await fetch(path, { credentials: "same-origin", ...opts, headers: { "Content-Type": "application/json", ...(opts.headers || {}) } });
