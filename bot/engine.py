@@ -13,7 +13,7 @@ from .config import Settings
 from .exchange import Binance, BinanceError, fill_summary
 from .futures import summarize_trades
 from .risk import daily_loss_hit, drawdown_hit, position_size
-from . import settings
+from . import outlook, settings
 from .store import Store
 from .strategy import add_indicators, initial_stop, trailed_stop
 
@@ -383,7 +383,37 @@ class Engine:
             "stop_atr": p.stop_atr, "min_notional": self._min_notional(symbol),
             "decision": decision or prev.get("decision"),
         }
+        try:   # display only: a problem here must never stop the trading loop
+            markets[symbol]["outlook"] = outlook.outlook(df, p, self.cfg.shorts)
+            markets[symbol]["history"] = self._signal_history(symbol)
+        except Exception:
+            markets[symbol]["outlook"] = prev.get("outlook")
+            markets[symbol]["history"] = prev.get("history")
         self.st.set("market", markets)
+
+    def _signal_history(self, symbol):
+        """Past signals of this coin (about two years), refreshed twice a day."""
+        hist = self.st.get("signal_history") or {}
+        h = hist.get(symbol)
+        fresh = h and time.time() - h["updated"] < outlook.HISTORY_MAX_AGE and h.get("shorts") == self.cfg.shorts \
+            and h.get("interval") == self.cfg.interval
+        if not fresh:
+            try:
+                df = outlook.fetch_history(self.ex, symbol, self.cfg.interval)
+                new = outlook.history_stats(df, self.cfg.strategy, self.cfg.shorts)
+            except Exception:
+                new = None
+            if new:
+                h = new | {"interval": self.cfg.interval}
+            elif h:
+                h["updated"] = time.time()   # keep the old numbers, try again later
+            else:
+                h = {"updated": time.time(), "shorts": self.cfg.shorts, "interval": self.cfg.interval, "signals": None}
+            hist[symbol] = h
+            self.st.set("signal_history", hist)
+        if h.get("signals") is None:
+            return None
+        return outlook.with_wait(h)          # the current wait grows between refreshes
 
     def _min_notional(self, symbol):
         try:

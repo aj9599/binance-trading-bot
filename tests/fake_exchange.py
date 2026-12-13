@@ -21,8 +21,11 @@ class FakeBinance(Binance):
     def filters(self, symbol):
         return {"base": symbol.replace("USDT", ""), "quote": "USDT", "step": Decimal("0.00001"),
                 "min_qty": Decimal("0.00001"), "tick": Decimal("0.01"), "min_notional": Decimal("5")}
-    def klines(self, symbol, interval, limit=500):
-        return self.df.iloc[max(0, self.i - limit):self.i].reset_index(drop=True)
+    def klines(self, symbol, interval, limit=500, end_time=None):
+        stop = self.i
+        if end_time:
+            stop = min(stop, int((self.df["time"].iloc[:self.i] <= pd.Timestamp(end_time, unit="ms", tz="UTC")).sum()))
+        return self.df.iloc[max(0, stop - limit):stop].reset_index(drop=True)
     def price(self, symbol): return float(self.df["close"].iloc[self.i - 1])
     def account(self):
         b = self.balances()
@@ -117,8 +120,11 @@ class FakeFutures(BinanceFutures):
         return {"base": symbol.replace("USDT", ""), "quote": "USDT", "step": Decimal("0.001"),
                 "min_qty": Decimal("0.001"), "max_qty": Decimal("1000"), "tick": Decimal("0.1"),
                 "min_notional": Decimal("100" if symbol == "BTCUSDT" else "20")}
-    def klines(self, symbol, interval, limit=500):
-        return self.df.iloc[max(0, self.i - limit):self.i].reset_index(drop=True)
+    def klines(self, symbol, interval, limit=500, end_time=None):
+        stop = self.i
+        if end_time:
+            stop = min(stop, int((self.df["time"].iloc[:self.i] <= pd.Timestamp(end_time, unit="ms", tz="UTC")).sum()))
+        return self.df.iloc[max(0, stop - limit):stop].reset_index(drop=True)
     def price(self, symbol): return float(self.df["close"].iloc[self.i - 1])
     def all_prices(self): return {"BTCUSDT": self.price("BTCUSDT")}
     def spot_pairs(self, quote="USDT", max_age=3600): return {"BTCUSDT": "BTC", "ETHUSDT": "ETH"}

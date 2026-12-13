@@ -145,6 +145,18 @@
   .clegend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--text-secondary); margin: 2px 0 10px; }
   .clegend i { display: inline-block; width: 14px; height: 0; border-top: 2px solid; vertical-align: middle; margin-right: 5px; }
   .clegend i.dash { border-top-style: dashed; } .clegend em { font-style: normal; margin-right: 4px; }
+  .outl { border-top: 1px solid var(--hair); padding: 10px 0 12px; font-size: 14px; line-height: 1.45; }
+  .outl .t { font-size: 12px; color: var(--text-muted); text-transform: uppercase; letter-spacing: .6px; margin-bottom: 6px; display: flex; justify-content: space-between; gap: 8px; }
+  .outl .t em { font-style: normal; text-transform: none; letter-spacing: 0; }
+  .outl .spark { display: block; width: 100%; height: 54px; margin: 2px 0 6px; }
+  .outl .big { font-size: 17px; font-weight: 650; margin: 2px 0 4px; }
+  .outl p { margin: 4px 0; color: var(--text-secondary); font-size: 13px; }
+  .outl p b { color: var(--text-primary); font-weight: 600; }
+  .outl .ok { color: var(--good); } .outl .no { color: var(--warning); }
+  .outl .hist { background: var(--surface-1, rgba(255,255,255,.03)); border-radius: 10px; padding: 8px 10px; margin-top: 8px; }
+  .outl .meter { height: 6px; border-radius: 3px; background: var(--hair); margin: 6px 0 2px; overflow: hidden; }
+  .outl .meter i { display: block; height: 100%; background: var(--series-1); border-radius: 3px; }
+  .outl .note { font-size: 12px; color: var(--text-muted); margin-top: 6px; }
   .last { font-size: 13px; color: var(--text-secondary); border-top: 1px solid var(--hair); padding-top: 10px; line-height: 1.45; }
   .last b { color: var(--text-primary); font-weight: 600; }
   .chipsel { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
@@ -672,8 +684,73 @@ function renderSignals(s) {
     const last = d ? `<div class=last>Letzte Entscheidung (${dt(d.time)}): <b>${esc(d.text)}</b></div>` : `<div class=last>Noch keine Entscheidung seit dem Start. Die erste kommt bei der nächsten Kerze.</div>`;
     return `<div class=cc><div class=head>${coin(sym)}<span class="px num">${fmt(m.price)}</span></div>${state}
       <div class=next><span>Nächste Entscheidung um <b>${dt(m.next_check, { hour: "2-digit", minute: "2-digit" })}</b></span><span class=num data-countdown="${m.next_check}">in ${dur(left)}</span></div>
-      <div class=prog><i style="width:${done}%"></i></div>${chartBox(s.market_type, sym)}${conds}${last}</div>`;
+      <div class=prog><i style="width:${done}%"></i></div>${chartBox(s.market_type, sym)}${conds}${outlookHtml(s, m)}${last}</div>`;
   }).join("");
+}
+// ---- how close is the next signal (estimate) ----
+const days = (d, dat) => d == null ? "–" : d < 1.5 ? Math.max(1, Math.round(d * 24)) + " Std" : (d < 10 ? (Math.round(d * 2) / 2).toString().replace(".", ",") : Math.round(d)) + (dat ? " Tagen" : " Tage");
+const etaText = h => h < 1 ? "unter 1 Std" : h < 36 ? "ca. " + Math.round(h) + " Std" : "ca. " + days(h / 24, true);
+function gapSpark(series) {
+  if (!series || series.length < 2) return "";
+  const w = 300, h = 54, n = series.length, lo = Math.min(0, ...series), hi = Math.max(0, ...series), r = (hi - lo) || 1;
+  const x = i => (i / (n - 1)) * (w - 4) + 2, y = v => 4 + (hi - v) / r * (h - 8);
+  const pts = series.map((v, i) => x(i).toFixed(1) + "," + y(v).toFixed(1)).join(" "), last = series[n - 1];
+  const col = last >= 0 ? CH.up : CH.down;
+  return `<svg class=spark viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-label="Abstand EMA der letzten Woche">
+    <line x1=0 x2=${w} y1=${y(0)} y2=${y(0)} stroke="#6b7385" stroke-dasharray="3 3" vector-effect="non-scaling-stroke"/>
+    <polyline points="${pts}" fill=none stroke="${col}" stroke-width=2 vector-effect="non-scaling-stroke"/>
+    <circle cx=${x(n - 1)} cy=${y(last)} r=3 fill="${col}"/></svg>`;
+}
+function outlookFacts(s, m) {
+  // what the next cross would mean for this coin and area
+  const o = m.outlook, L = m.labels, fut = s.market_type === "futures";
+  const up = o.direction === "up", exitCross = m.in_position && ((m.side === "short") === up);
+  const what = up ? `${L.fast} kreuzt über ${L.slow}` : `${L.fast} kreuzt unter ${L.slow}`;
+  let means;
+  if (exitCross) means = `<span class=ok>würde die offene Position schliessen</span>`;
+  else if (o.signal === "long") means = `<span class=ok>wäre ein ${fut ? "Long-Signal" : "Kaufsignal"}</span> (Kurs ${pct(o.trend_gap_pct)} zur ${L.trend}, Trendfilter erfüllt)`;
+  else if (o.signal === "short") means = `<span class=ok>wäre ein Short-Signal</span> (Kurs ${pct(o.trend_gap_pct)} zur ${L.trend}, Trendfilter erfüllt)`;
+  else if (up) means = `<span class=no>wäre im Moment kein ${fut ? "Long" : "Kauf"}</span>: Kurs liegt ${pct(o.trend_gap_pct)} zur ${L.trend}, der Trendfilter verlangt darüber`;
+  else if (m.shorts) means = `<span class=no>wäre im Moment kein Short</span>: Kurs liegt ${pct(o.trend_gap_pct)} zur ${L.trend}, der Trendfilter verlangt darunter`;
+  else means = `<span class=no>ist kein ${fut ? "Long-Signal" : "Kaufsignal"}</span>. ${fut ? "Ein Long" : "Ein Kauf"} braucht danach wieder eine Kreuzung nach oben`;
+  return { what, means, exitCross };
+}
+function outlookHtml(s, m) {
+  const o = m.outlook;
+  if (!o) return "";
+  const L = m.labels, f = outlookFacts(s, m), hz = o.candle_hours;
+  const pace = Math.abs(o.pace_pct * (24 / hz));     // %-points per day
+  const gapTxt = `${L.fast} liegt <b>${Math.abs(o.gap_pct).toFixed(2).replace(".", ",")} %</b> ${o.gap_pct < 0 ? "unter" : "über"} ${L.slow}`;
+  const trend = o.closing ? `der Abstand <b class=ok>schrumpft</b> um ca. ${pace.toFixed(2).replace(".", ",")} Punkte pro Tag`
+    : `der Abstand <b class=no>wächst</b> gerade (${pace.toFixed(2).replace(".", ",")} Punkte pro Tag)`;
+  let big;
+  if (o.closing && o.eta_hours != null && o.eta_hours <= 10 * 24) big = `Kreuzung bei gleichem Tempo in ${etaText(o.eta_hours)}`;
+  else if (o.closing) big = `Kreuzung bei diesem Tempo erst in über 10 Tagen`;
+  else big = `Keine Kreuzung in Sicht`;
+  const th = o.typical_hours, rng = h => h < 36 ? Math.round(h) + " Std" : days(h / 24, true);
+  const pair = (a, b) => { const x = rng(a), y = rng(b), ux = x.split(" ")[1], uy = y.split(" ")[1]; return ux === uy ? x.split(" ")[0] + " bis " + y : x + " bis " + y; };
+  const typ = th ? `<p>Erfahrungsgemäss kam die Kreuzung in so einer Lage meist nach <b>${pair(th[0], th[2])}</b>, typisch nach ${rng(th[1])}.${o.closing && o.eta_hours > 12 ? " Die Hochrechnung ist meist zu optimistisch, weil sich die Linien vor dem Kreuzen oft verlangsamen." : ""}</p>` : "";
+  const cp = o.cross_price ? `<p>Schon mit der nächsten Kerze, wenn sie ${o.cross_move_pct >= 0 ? "über" : "unter"} <b>${pfmt(o.cross_price)}</b> schliesst (${pct(o.cross_move_pct)} zum Kurs jetzt).</p>` : "";
+  const h = m.history;
+  let hist = "";
+  if (h && h.signals != null) {
+    const kind = h.shorts ? "Signale (Long + Short)" : (s.market_type === "futures" ? "Long-Signale" : "Kaufsignale");
+    const yrs = h.days / 365, span = yrs >= 1.5 ? `${(Math.round(yrs * 2) / 2).toString().replace(".", ",")} Jahre` : `${Math.round(h.days)} Tage`;
+    if (h.signals === 0) hist = `<div class=hist><p>In den letzten ${span.replace(/e$/, "en")} gab es bei diesem Coin <b>kein</b> ${h.shorts ? "Signal" : kind.slice(0, -1)}.</p></div>`;
+    else {
+      const sh = h.share_shorter, since = h.last_signal ? ` (letztes am ${dt(h.last_signal, { day: "numeric", month: "short", year: "numeric" })})` : "";
+      hist = `<div class=hist><p>Letzte ${span}: <b>${h.signals} ${kind}</b>, also im Schnitt <b>eines alle ${days(h.avg_days)}</b>.
+        ${h.median_gap_days != null ? `Übliche Pause dazwischen ${days(h.median_gap_days)}, längste ${days(h.max_gap_days)}.` : ""}</p>
+        <p>Seit dem letzten Signal: <b>${days(h.waiting_days)}</b>${since}.${h.max_gap_days && h.waiting_days > h.max_gap_days ? " Das ist schon länger als die längste Pause bisher." : sh != null ? ` ${Math.round(sh * 100)} % der Pausen waren nach so langer Zeit schon vorbei.` : ""}</p>
+        ${h.max_gap_days ? `<div class=meter title="aktuelle Pause im Vergleich zur längsten"><i style="width:${Math.min(100, h.waiting_days / h.max_gap_days * 100)}%"></i></div><p class=note>Balken: aktuelle Pause im Vergleich zur längsten bisher</p>` : ""}</div>`;
+    }
+  }
+  return `<div class=outl><div class=t><span>Nächste Kreuzung</span><em>Schätzung</em></div>
+    <div class=big>${big}</div>
+    <p>${gapTxt}, ${trend}.</p>${gapSpark(o.series)}<p class=note style="margin-top:-2px">Linie: Abstand ${L.fast} zu ${L.slow} in den letzten ${days(o.series.length * hz / 24, true)}. Erreicht sie die gestrichelte Null-Linie, kreuzen sich die beiden.</p>
+    ${typ}${o.closing || f.exitCross ? cp : ""}
+    <p>Die nächste Kreuzung (${f.what}) ${f.means}.</p>${hist}
+    <p class=note>Hochgerechnet aus dem Verlauf der letzten ${Math.round(hz * 6)} Std und aus der Vergangenheit. Der Markt hält sich nicht daran: Tempo und Richtung können jederzeit drehen.</p></div>`;
 }
 // ---- candle chart per coin ----
 const charts = {}, CH = { up: "#3ddc84", down: "#ff6b6b", fast: "#338ced", slow: "#f5b942", trend: "#c3a6ff", entry: "#8cc0ff", stop: "#ff6b6b" };
@@ -1011,7 +1088,9 @@ function renderOverviewCoins(s) {
     const syms = [...new Set([...(v.active ? v.symbols : []), ...v.positions.map(p => p.symbol)])];
     syms.forEach(sym => {
       const m = (v.market || {})[sym], [k, tag, txt] = coinState(v, sym, m);
-      rows.push(`<div class=orow><div>${coin(sym)}${mtag(mk)}</div><div class=txt>${txt}${m && m.next_check ? ` <span style="color:var(--text-muted)">· nächste Entscheidung ${dt(m.next_check, { hour: "2-digit", minute: "2-digit" })}</span>` : ""}</div>
+      const o = m && m.outlook, soon = o && o.closing && o.eta_hours != null && o.eta_hours <= 240 && !m.in_position && v.active
+        ? ` <span style="color:var(--text-secondary)">· nächste Kreuzung bei gleichem Tempo in ${etaText(o.eta_hours)} (Schätzung${o.filter_ok ? "" : ", aber ohne Trade"})</span>` : "";
+      rows.push(`<div class=orow><div>${coin(sym)}${mtag(mk)}</div><div class=txt>${txt}${soon}${m && m.next_check ? ` <span style="color:var(--text-muted)">· nächste Entscheidung ${dt(m.next_check, { hour: "2-digit", minute: "2-digit" })}</span>` : ""}</div>
         <div style="text-align:right"><div class=px>${m ? fmt(m.price) : "–"}</div><span class="tag ${k}">${tag}</span></div></div>`);
     });
   });
