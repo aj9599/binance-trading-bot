@@ -65,3 +65,25 @@ def test_candles_with_lines_and_trades(tmp_path):
     r = c.get("/api/candles?symbol=btcusdt&limit=100", headers={"X-Token": "tok"}).json()
     assert len(r["candles"]) == 100 and {"o", "h", "l", "c", "f", "s", "tr", "sig"} <= set(r["candles"][-1])
     assert r["position"]["stop"] > 0 and r["trades"] and r["labels"]["trend"] == "EMA200"
+
+
+def test_equity_ranges_cover_full_history(tmp_path):
+    """Every 30 s for 3 days is ~8600 rows: each range must reach back as far as it asks (it was capped at ~1 day)."""
+    import time
+    c, st, *_ = client(tmp_path)
+    h = {"X-Token": "tok"}
+    now = time.time()
+    for i in range(3 * 2880):
+        st._x("INSERT INTO equity VALUES (?,?)", (now - 3 * 86400 + i * 30, 100 + i * 0.001))
+    first = now - 3 * 86400
+    for hours in (4, 8, 12, 24, 168):
+        d = c.get(f"/api/equity?hours={hours}", headers=h).json()
+        rows = d["rows"]
+        assert abs(d["first_ts"] - first) < 1
+        assert 50 < len(rows) <= 700
+        oldest = max(now - hours * 3600, first)
+        assert rows[0]["ts"] - oldest < hours * 3600 / 50 + 60     # starts at the range start (or the first value)
+        assert now - rows[-1]["ts"] < 120                           # and ends now, with the latest value
+    alles = c.get("/api/equity", headers=h).json()["rows"]
+    assert alles[0]["ts"] - first < 3 * 86400 / 400
+    assert alles[-1]["equity"] == max(r["equity"] for r in alles)
