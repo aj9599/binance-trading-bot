@@ -3,6 +3,15 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.5.2 – 13.12.2026
+- Behoben: Geht bei einem Spot-Kauf die Antwort von Binance verloren (Zeitüberschreitung, Verbindung weg), fragt der Bot jetzt bei Binance nach, ob gekauft wurde. Wurde gekauft, übernimmt er die Coins und setzt sofort den Stop-Loss. Bisher konnten solche Coins ohne Stop-Loss liegen bleiben
+- Behoben: Schlägt die Aktion zu einer neuen Kerze fehl (z. B. ein kurzer Binance-Fehler beim Kauf), versucht der Bot es im nächsten Durchlauf nochmals. Bisher ging das Signal dieser Kerze verloren. Nach 5 Fehlversuchen wartet er auf die nächste Kerze
+- Behoben: Löst der Stop-Loss genau dann aus, wenn der Bot ihn nachziehen will, wird der Verkauf jetzt normal verbucht. Bisher konnte ein neuer Stop für schon verkaufte Coins entstehen und der Gewinn oder Verlust fehlte in der Liste
+- Behoben: Verkauft ein Spot-Stop-Loss nur einen Teil (Kurs fällt durch das Limit), verkauft der Bot den Rest sofort zum Marktpreis. Wurde die Stop-Order nach einem Teilverkauf abgebrochen, sichert er den Rest mit einem neuen Stop-Loss ab. Der verkaufte Teil wird verbucht
+- Behoben: Geht bei einem Verkauf die Antwort verloren, prüft der Bot zuerst bei Binance, ob schon verkauft wurde, statt nochmals zu verkaufen. So werden nie eigene Coins ausserhalb des Bots mitverkauft
+- Behoben: Ein Fehler bei einem Coin hält die Prüfung der anderen Coins nicht mehr auf
+- Notstopp schliesst auch einen Kauf, dessen Antwort noch aussteht, sobald Binance ihn bestätigt
+
 ## 2.5.1 – 13.12.2026
 - Geändert: Der Verlauf auf der Übersicht zeigt beim Öffnen jetzt die letzten 4 Stunden (eine Kerze) statt „Alles“
 

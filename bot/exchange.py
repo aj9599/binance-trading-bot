@@ -99,13 +99,33 @@ class Binance:
         return {b["asset"]: float(b["free"]) + float(b["locked"]) for b in acct["balances"]} | \
                {"_free_" + b["asset"]: float(b["free"]) for b in acct["balances"]}
 
-    def market_buy(self, symbol, qty: Decimal):
-        return self._req("POST", "/api/v3/order", {"symbol": symbol, "side": "BUY", "type": "MARKET",
-                                                    "quantity": f"{qty:f}", "newOrderRespType": "FULL"}, signed=True)
+    def market_buy(self, symbol, qty: Decimal, client_id: str | None = None):
+        """client_id lets the bot look the order up if the answer gets lost (timeout)."""
+        params = {"symbol": symbol, "side": "BUY", "type": "MARKET", "quantity": f"{qty:f}",
+                  "newOrderRespType": "FULL"}
+        if client_id:
+            params["newClientOrderId"] = client_id
+        return self._req("POST", "/api/v3/order", params, signed=True)
 
-    def market_sell(self, symbol, qty: Decimal):
-        return self._req("POST", "/api/v3/order", {"symbol": symbol, "side": "SELL", "type": "MARKET",
-                                                    "quantity": f"{qty:f}", "newOrderRespType": "FULL"}, signed=True)
+    def order_by_client_id(self, symbol, client_id) -> dict | None:
+        """The order with this client id, or None if Binance does not know it (-2013)."""
+        try:
+            return self._req("GET", "/api/v3/order", {"symbol": symbol, "origClientOrderId": client_id}, signed=True)
+        except BinanceError as e:
+            if "-2013" in str(e):
+                return None
+            raise
+
+    def order_trades(self, symbol, order_id) -> list:
+        """The account's trades of one order (with the exact fees)."""
+        return self._req("GET", "/api/v3/myTrades", {"symbol": symbol, "orderId": order_id}, signed=True)
+
+    def market_sell(self, symbol, qty: Decimal, client_id: str | None = None):
+        params = {"symbol": symbol, "side": "SELL", "type": "MARKET", "quantity": f"{qty:f}",
+                  "newOrderRespType": "FULL"}
+        if client_id:
+            params["newClientOrderId"] = client_id
+        return self._req("POST", "/api/v3/order", params, signed=True)
 
     def stop_loss(self, symbol, qty: Decimal, stop: float, limit_slip=0.005):
         """Exchange-side stop so the position is protected even if the bot is offline."""

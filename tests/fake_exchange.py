@@ -16,6 +16,9 @@ class FakeBinance(Binance):
         self.bal = {"USDT": usdt}
         self.orders, self.next_id = {}, 1
         self._filters = {}
+        self._time_offset = 0
+        self.buys = {}                # client id -> order answer, like GET /api/v3/order
+        self.fail = set()             # error paths to simulate (see market_buy / order_by_client_id)
 
     def sync_time(self): pass
     def filters(self, symbol):
@@ -42,7 +45,7 @@ class FakeBinance(Binance):
     def balances(self):
         locked = {}
         for o in self.orders.values():
-            if o["status"] == "NEW":
+            if o["status"] in ("NEW", "PARTIALLY_FILLED"):
                 locked[o["base"]] = locked.get(o["base"], 0) + o["qty"]
         out = dict(self.bal)
         out.update({"_free_" + k: v - locked.get(k, 0) for k, v in self.bal.items()})
@@ -62,8 +65,44 @@ class FakeBinance(Binance):
         quote = q * price if side == "BUY" else q * price * 0.999
         return {"executedQty": str(q), "cummulativeQuoteQty": str(quote), "fills": fills, "status": "FILLED"}
 
-    def market_buy(self, symbol, qty): return self._fill(symbol, "BUY", qty, self.price(symbol))
-    def market_sell(self, symbol, qty): return self._fill(symbol, "SELL", qty, self.price(symbol))
+    def market_buy(self, symbol, qty, client_id=None):
+        if "buy_refused" in self.fail:            # HTTP 4xx: nothing bought
+            self.fail.discard("buy_refused")
+            raise BinanceError("POST /api/v3/order -> 400 {\"code\":-2010,\"msg\":\"insufficient balance\"}")
+        if "buy_lost_unfilled" in self.fail:      # timeout before Binance got the order
+            self.fail.discard("buy_lost_unfilled")
+            raise TimeoutError("simulated timeout")
+        o = self._fill(symbol, "BUY", qty, self.price(symbol))
+        oid = self.next_id; self.next_id += 1
+        o["orderId"] = oid
+        self.buys[client_id] = {"orderId": oid, "status": "FILLED", "executedQty": o["executedQty"],
+                                "cummulativeQuoteQty": o["cummulativeQuoteQty"], "fills": o["fills"]}
+        if "buy_lost" in self.fail:               # filled, but the answer never arrives
+            self.fail.discard("buy_lost")
+            raise TimeoutError("simulated timeout")
+        return o
+
+    def order_by_client_id(self, symbol, client_id):
+        if "lookup_error" in self.fail:
+            self.fail.discard("lookup_error")
+            raise ConnectionError("simulated: Binance not reachable")
+        o = self.buys.get(client_id)
+        return None if o is None else {k: v for k, v in o.items() if k != "fills"}
+
+    def order_trades(self, symbol, order_id):
+        o = next(o for o in self.buys.values() if o["orderId"] == order_id)
+        return [dict(f, qty=o["executedQty"]) for f in o["fills"]]
+
+    def market_sell(self, symbol, qty, client_id=None):
+        o = self._fill(symbol, "SELL", qty, self.price(symbol))
+        oid = self.next_id; self.next_id += 1
+        o["orderId"] = oid
+        self.buys[client_id] = {"orderId": oid, "status": "FILLED", "executedQty": o["executedQty"],
+                                "cummulativeQuoteQty": o["cummulativeQuoteQty"], "fills": o["fills"]}
+        if "sell_lost" in self.fail:              # sold, but the answer never arrives
+            self.fail.discard("sell_lost")
+            raise TimeoutError("simulated timeout")
+        return o
     def stop_loss(self, symbol, qty, stop, limit_slip=0.005):
         oid = self.next_id; self.next_id += 1
         self.orders[oid] = {"symbol": symbol, "base": symbol.replace("USDT", ""), "qty": float(qty),
@@ -71,11 +110,21 @@ class FakeBinance(Binance):
         return {"orderId": oid}
     def get_order(self, symbol, oid):
         o = self.orders[oid]
-        return {"status": o["status"], "executedQty": str(o.get("filled", 0)),
+        return {"orderId": oid, "status": o["status"], "executedQty": str(o.get("filled", 0)),
                 "cummulativeQuoteQty": str(o.get("quote", 0))}
     def cancel(self, symbol, oid):
-        if self.orders[oid]["status"] == "NEW":
+        if self.orders[oid]["status"] in ("NEW", "PARTIALLY_FILLED"):
             self.orders[oid]["status"] = "CANCELED"
+
+    def partial_stop_fill(self, oid, share=0.4, price=None):
+        """The stop triggers but only `share` of it sells (e.g. price falls through the limit)."""
+        o = self.orders[oid]
+        px = price or o["stop"]
+        q = o["qty"] * share
+        self.bal[o["base"]] -= q
+        self.bal["USDT"] += q * px * 0.999
+        o["qty"] -= q                                     # the rest stays locked in the order
+        o.update(status="PARTIALLY_FILLED", filled=q, quote=q * px * 0.999)
 
     def advance(self):
         """Move one candle forward and trigger stops hit by that candle."""
