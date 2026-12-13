@@ -27,11 +27,17 @@ def main():
     ap.add_argument("--risk", type=float, default=None, help="RISK_PER_TRADE")
     ap.add_argument("--max-position", type=float, default=None, help="MAX_POSITION_PCT")
     ap.add_argument("--max-open", type=int, default=None, help="MAX_OPEN_POSITIONS")
+    ap.add_argument("--no-dd-stop", action="store_true", help="ignore MAX_DRAWDOWN_PCT (old behaviour)")
+    ap.add_argument("--dd-resume-days", type=float, default=7,
+                    help="days until the bot is switched on again after the drawdown stop (-1 = never)")
+    ap.add_argument("--max-dd", type=float, default=None, help="MAX_DRAWDOWN_PCT, default 0.15")
+    ap.add_argument("--intrabar", default=None, help="finer candles for stops inside a candle, e.g. 1h or 15m")
+    ap.add_argument("--trail-intrabar", action="store_true", help="with --intrabar: trail the stop on every finer close")
     a = ap.parse_args()
 
     data = {s: load(s, a.interval, a.start, a.end) for s in a.symbols}
     risk = RiskParams()
-    for k, v in (("risk_per_trade", a.risk), ("max_position_pct", a.max_position), ("max_open_positions", a.max_open)):
+    for k, v in (("max_drawdown_pct", a.max_dd), ("risk_per_trade", a.risk), ("max_position_pct", a.max_position), ("max_open_positions", a.max_open)):
         if v is not None:
             setattr(risk, k, v)
     cfg = BTConfig(start_equity=a.equity, risk=risk,
@@ -39,12 +45,25 @@ def main():
                    allow_short=a.futures and not a.long_only,
                    leverage=a.leverage if a.futures else 1.0,
                    funding_per_bar=a.funding / 2 if a.futures else 0.0,
-                   min_notional=a.min_notional if a.min_notional is not None else (20.0 if a.futures else 10.0))
-    bt = Backtest(data, cfg)
+                   min_notional=a.min_notional if a.min_notional is not None else (20.0 if a.futures else 10.0),
+                   drawdown_stop=not a.no_dd_stop,
+                   dd_resume_days=None if a.dd_resume_days < 0 else a.dd_resume_days,
+                   trail_intrabar=a.trail_intrabar)
+    fine = {s: load(s, a.intrabar, a.start, a.end) for s in a.symbols} if a.intrabar else None
+    bt = Backtest(data, cfg, fine)
     trades, equity = bt.run()
     st = stats(trades, equity, a.equity)
     st["fee_per_side_pct"] = cfg.fee * 100
     st["skipped_too_small"] = bt.skipped
+    st["settings"] = {"symbols": a.symbols, "interval": a.interval, "start": a.start, "end": a.end,
+                      "equity": a.equity, "risk_per_trade": risk.risk_per_trade,
+                      "max_position_pct": risk.max_position_pct, "max_open_positions": risk.max_open_positions,
+                      "max_daily_loss_pct": risk.max_daily_loss_pct,
+                      "max_drawdown_pct": risk.max_drawdown_pct if cfg.drawdown_stop else None,
+                      "dd_resume_days": cfg.dd_resume_days, "futures": a.futures, "leverage": cfg.leverage,
+                      "intrabar": a.intrabar, "trail_intrabar": a.trail_intrabar}
+    st["drawdown_stops"] = [{"off": str(o.date()), "on": str(n.date()) if n is not None else None}
+                            for o, n in bt.dd_events]
     if len(trades) and "side" in trades:
         st["short_trades"] = int((trades.side == "short").sum())
         st["short_pnl"] = round(float(trades[trades.side == "short"].pnl.sum()), 2)

@@ -1,10 +1,12 @@
 """Dashboard API + page. Reads the same SQLite file the bot writes."""
+import hashlib
 import hmac
+import secrets
 import time
 from pathlib import Path
 
-from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Response
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Cookie, Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from pydantic import BaseModel
 
 from bot import areas, settings as bot_settings
@@ -22,8 +24,11 @@ STATIC = {  # path -> (file, media type)
     "icon-192.png": ("static/icon-192.png", "image/png"),
     "icon-512.png": ("static/icon-512.png", "image/png"),
     "manifest.webmanifest": ("static/manifest.webmanifest", "application/manifest+json"),
+    "icon-maskable-512.png": ("static/icon-maskable-512.png", "image/png"),
 }
 COOKIE = "bot_session"
+SESSION_DAYS = 365
+LOGIN_TRIES, LOGIN_WINDOW = 5, 15 * 60   # wrong logins per IP within 15 minutes before it is blocked
 
 
 MAX_COINS = 10
@@ -77,10 +82,16 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             return engines[m].ex
         return ex if m == cfg.market else None
 
-    def price(m, symbol):
-        if price_fn and m not in engines:
-            return price_fn(symbol)
-        return client(m).price(symbol)
+    price_cache: dict = {}
+
+    def price(m, symbol, max_age=10):
+        """Live price, shared for 10 s: several open dashboards don't multiply Binance requests."""
+        hit = price_cache.get((m, symbol))
+        if hit and time.time() - hit[0] < max_age:
+            return hit[1]
+        px = price_fn(symbol) if price_fn and m not in engines else client(m).price(symbol)
+        price_cache[(m, symbol)] = (time.time(), px)
+        return px
 
     def symbols(m):
         s = stores[m].get("symbols")
@@ -97,9 +108,64 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
     def ok(token: str) -> bool:
         return hmac.compare_digest(token or "", cfg.dashboard_token)
 
-    def auth(x_token: str = Header(default=""), bot_session: str = Cookie(default="")):
-        if cfg.dashboard_token and not (ok(x_token) or ok(bot_session)):
-            raise HTTPException(401, "bad token")
+    # --- login sessions: the cookie holds a random session id, never the token itself ----------
+    main_store = stores.get("spot") or next(iter(stores.values()))
+    token_fp = hashlib.sha256(("fp:" + (cfg.dashboard_token or "")).encode()).hexdigest()[:16]
+    failed: dict[str, list] = {}
+
+    def _h(sid):
+        return hashlib.sha256(sid.encode()).hexdigest()
+
+    def sessions() -> dict:
+        s = main_store.get("sessions") or {}
+        return {k: v for k, v in s.items() if v.get("exp", 0) > time.time() and v.get("fp") == token_fp}
+
+    def new_session(response: Response):
+        sid = secrets.token_urlsafe(32)
+        s = sessions()
+        s[_h(sid)] = {"exp": time.time() + SESSION_DAYS * 86400, "fp": token_fp, "created": time.time()}
+        main_store.set("sessions", s)
+        response.set_cookie(COOKIE, sid, max_age=SESSION_DAYS * 86400, httponly=True, samesite="strict")
+
+    def valid_session(sid: str) -> bool:
+        return bool(sid) and _h(sid) in sessions()
+
+    def client_ip(request: Request) -> str:
+        return request.client.host if request.client else "?"
+
+    def locked(ip) -> bool:
+        failed[ip] = [t for t in failed.get(ip, []) if time.time() - t < LOGIN_WINDOW]
+        return len(failed[ip]) >= LOGIN_TRIES
+
+    def auth(request: Request, response: Response, x_token: str = Header(default=""),
+             bot_session: str = Cookie(default="")):
+        if not cfg.dashboard_token or valid_session(bot_session):
+            return
+        ip = client_ip(request)
+        guessing = x_token or (bot_session and not valid_session(bot_session))
+        if guessing and locked(ip):      # the same lock as the login form: no guessing via header or cookie
+            raise HTTPException(429, "Zu viele falsche Versuche. Bitte 15 Minuten warten.")
+        if ok(x_token):
+            return
+        if ok(bot_session):        # cookie from before 2.6.0 held the token: swap it for a session
+            new_session(response)
+            return
+        if x_token or (bot_session and len(bot_session) < 40):   # wrong token (sessions are 43 chars)
+            failed.setdefault(ip, []).append(time.time())
+        raise HTTPException(401, "bad token")
+
+    @app.get("/sw.js")
+    def service_worker():
+        # served from the root so it may handle the whole page; never cached, so updates reach the phone
+        return FileResponse(HERE / "static/sw.js", media_type="text/javascript",
+                            headers={"Cache-Control": "no-cache", "Service-Worker-Allowed": "/"})
+
+    @app.get("/healthz")
+    def healthz():
+        """For Docker's HEALTHCHECK (no login, no details beyond ages in seconds)."""
+        from bot import watchdog
+        s = watchdog.status(engines, stores)
+        return JSONResponse(s, status_code=200 if s["ok"] else 503)
 
     @app.get("/", response_class=HTMLResponse)
     def index():
@@ -114,16 +180,24 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
         token: str
 
     @app.post("/api/login")
-    def login(body: Login, response: Response):
-        """Remember this device for a year (httpOnly cookie, survives browser restarts)."""
+    def login(body: Login, request: Request, response: Response):
+        """Remember this device for a year (httpOnly cookie with a random session id)."""
+        ip = client_ip(request)
+        if locked(ip):
+            raise HTTPException(429, "Zu viele falsche Versuche. Bitte 15 Minuten warten.")
         if cfg.dashboard_token and not ok(body.token):
+            failed.setdefault(ip, []).append(time.time())
             time.sleep(1)  # slow down guessing
             raise HTTPException(401, "bad token")
-        response.set_cookie(COOKIE, body.token, max_age=365 * 86400, httponly=True, samesite="strict")
+        failed.pop(ip, None)
+        new_session(response)
         return {"ok": True}
 
     @app.post("/api/logout")
-    def logout(response: Response):
+    def logout(response: Response, bot_session: str = Cookie(default="")):
+        s = sessions()
+        if bot_session and s.pop(_h(bot_session), None):
+            main_store.set("sessions", s)
         response.delete_cookie(COOKIE)
         return {"ok": True}
 
@@ -194,6 +268,9 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             "closed_trades": closed, "win_rate": wins / closed * 100 if closed else None,
             "positions": [p for a in mk.values() for p in a["positions"]],
             "markets": mk,
+            # change markers: the page fetches trades/events only when these move
+            "latest": {t: ",".join(f"{m}:{stores[m].q(f'SELECT MAX(id) AS i FROM {t}')[0]['i'] or 0}" for m in stores)
+                       for t in ("trades", "events")},
         }
 
     @app.get("/api/equity", dependencies=[Depends(auth)])

@@ -25,6 +25,9 @@ class Store:
         self.db.row_factory = sqlite3.Row
         self.lock = threading.Lock()
         with self.lock:
+            # WAL: the dashboard can read while the bot writes, and a crash cannot leave a half-written page
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA busy_timeout=5000")
             self.db.executescript(SCHEMA)
             cols = {r[1] for r in self.db.execute("PRAGMA table_info(positions)")}
             if "side" not in cols:   # databases from before 1.4.0 only had long positions
@@ -73,3 +76,11 @@ class Store:
 
     def add_equity(self, equity):
         self._x("INSERT OR REPLACE INTO equity VALUES (?,?)", (time.time(), equity))
+
+    def prune_equity(self, keep_days=7, now=None) -> int:
+        """Older than keep_days: keep only the last value of each hour (charts over weeks need no more).
+        Returns the number of rows removed."""
+        cutoff = (now or time.time()) - keep_days * 86400
+        cur = self._x("DELETE FROM equity WHERE ts < ? AND ts NOT IN ("
+                      "SELECT MAX(ts) FROM equity WHERE ts < ? GROUP BY CAST(ts / 3600 AS INTEGER))", (cutoff, cutoff))
+        return cur.rowcount

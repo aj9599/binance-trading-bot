@@ -84,5 +84,9 @@ class Settings:
         if self.mode == "live" and not self.live_confirmed:
             raise SystemExit("Live mode is locked. Set LIVE_TRADING_CONFIRMED=I_ACCEPT_THE_RISK "
                              "only after backtest + demo results are reviewed.")
+        self.validate_dashboard()
+
+    def validate_dashboard(self):
+        """Also checked with --dashboard-only: never serve the dashboard to the network without a password."""
         if self.dashboard_host not in ("127.0.0.1", "localhost") and not self.dashboard_token:
             raise SystemExit("Dashboard is exposed beyond localhost: set DASHBOARD_TOKEN.")

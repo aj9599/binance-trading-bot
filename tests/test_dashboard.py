@@ -87,3 +87,67 @@ def test_equity_ranges_cover_full_history(tmp_path):
     alles = c.get("/api/equity", headers=h).json()["rows"]
     assert alles[0]["ts"] - first < 3 * 86400 / 400
     assert alles[-1]["equity"] == max(r["equity"] for r in alles)
+
+
+def test_cookie_holds_session_not_token(tmp_path):
+    c, st, *_ = client(tmp_path)
+    r = c.post("/api/login", json={"token": "tok"})
+    sid = r.cookies.get("bot_session")
+    assert sid and sid != "tok" and "tok" not in str(st.get("sessions"))
+    assert c.get("/api/status").status_code == 200
+    c.post("/api/logout")
+    c.cookies.set("bot_session", sid)
+    assert c.get("/api/status").status_code == 401      # logged out sessions stop working
+
+
+def test_old_token_cookie_is_swapped_for_a_session(tmp_path):
+    c, *_ = client(tmp_path)
+    c.cookies.set("bot_session", "tok")                  # cookie from before 2.6.0
+    r = c.get("/api/status")
+    assert r.status_code == 200 and r.cookies.get("bot_session") not in (None, "tok")
+
+
+def test_login_attempts_are_limited_per_ip(tmp_path, monkeypatch):
+    import dashboard.app as da
+    monkeypatch.setattr(da.time, "sleep", lambda s: None)
+    c, *_ = client(tmp_path)
+    for _ in range(da.LOGIN_TRIES):
+        assert c.post("/api/login", json={"token": "nope"}).status_code == 401
+    assert c.post("/api/login", json={"token": "tok"}).status_code == 429   # even the right one, for now
+
+
+def test_sessions_end_when_the_token_changes(tmp_path):
+    c, st, cfg, ex = client(tmp_path)
+    c.post("/api/login", json={"token": "tok"})
+    cfg.dashboard_token = "new"
+    c2 = TestClient(create_app(cfg, st, price_fn=ex.price, ex=ex))
+    c2.cookies = c.cookies
+    assert c2.get("/api/status").status_code == 401
+
+
+def test_status_has_change_markers(tmp_path):
+    c, st, *_ = client(tmp_path)
+    h = {"X-Token": "tok"}
+    a = c.get("/api/status", headers=h).json()["latest"]
+    st.log("neu")
+    b = c.get("/api/status", headers=h).json()["latest"]
+    assert a["events"] != b["events"] and a["trades"] == b["trades"]
+
+
+def test_pwa_files(tmp_path):
+    import json
+    c, *_ = client(tmp_path)
+    m = json.loads(c.get("/manifest.webmanifest").content)
+    assert m["id"] and m["scope"] == "/" and m["lang"].startswith("de")
+    assert any(i.get("purpose") == "maskable" for i in m["icons"])
+    assert c.get("/icon-maskable-512.png").status_code == 200
+    r = c.get("/sw.js")
+    assert r.status_code == 200 and "no-cache" in r.headers["cache-control"]
+
+
+def test_header_guessing_is_locked_too(tmp_path, monkeypatch):
+    import dashboard.app as da
+    c, *_ = client(tmp_path)
+    for _ in range(da.LOGIN_TRIES):
+        assert c.get("/api/status", headers={"X-Token": "nope"}).status_code == 401
+    assert c.get("/api/status", headers={"X-Token": "tok"}).status_code == 429

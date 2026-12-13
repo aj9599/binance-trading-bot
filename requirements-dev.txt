@@ -1,0 +1,4 @@
+# For tests only:  pip install -r requirements-dev.txt -c constraints.txt
+-r requirements.txt
+pytest>=8.0
+httpx>=0.27

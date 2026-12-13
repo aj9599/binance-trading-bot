@@ -222,3 +222,10 @@ def test_update_message_can_be_dismissed(tmp_path):
     st.set("update_status", {"state": "error", "text": "alt"})
     c = TestClient(create_app(cfg, st))
     assert c.delete("/api/update/status").status_code == 200 and st.get("update_status") is None
+
+
+def test_only_new_packages_trigger_a_download():
+    from bot.updater import _reqs
+    old = "requests>=2.31\npandas>=2.1\npytest>=8.0\n"
+    assert _reqs("# runtime\nrequests>=2.31\npandas >= 2.1\n") <= _reqs(old)      # removal only: no pip
+    assert not _reqs("requests>=2.31\npandas>=3.0\n") <= _reqs(old)              # changed: install

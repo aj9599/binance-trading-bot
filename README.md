@@ -20,52 +20,62 @@ It starts on **Binance Demo Mode** with fake money. Real money is locked until y
 | Dashboard (German) | Bot balance, today's/total P&L, risk-limit bars, equity chart (24h/7d/30d/all), Binance connection + wallet balances, live market signal per coin, positions with stops, trades, events, pause and emergency stop. Login is remembered per device for a year; installable on the phone home screen with its own icon. |
 | Backtester (`backtest/`) | Same strategy code on Binance history, with 0.1% fees + slippage, next-candle fills, no look-ahead. |
 
-## Backtest (BTC + ETH, Jan 2020 – Nov 2026, 4h, $10,000 start, fees included)
+## Backtest
 
-| | Bot | Buy & hold (50/50) |
-|---|---|---|
-| Total return | **+127.7%** (≈12.6%/yr) | +952% |
-| Worst drawdown | **−8.4%** | −79.6% |
-| Trades / win rate | 164 / 40% (profit factor 2.1) | – |
+All numbers: 4h candles from data.binance.vision, Jan 2020 – Nov 2026, the same strategy and risk code as the live bot,
+0.1% spot fee (0.05% futures) per side, 0.05% slippage, fills at the next candle's open, stops at the stop price or worse,
+the −3% daily pause and the −15% drawdown stop. Live, the drawdown stop switches the bot off until you switch it on again;
+the backtest assumes you do that after 7 days (with a fresh peak, like the dashboard). Each period is a separate run.
+**Past results do not predict the future, and live results will be worse than the backtest.**
 
-By period: 2020–21 **+87.7%**, 2022–23 **−1.0%** (bear market, stayed flat), 2024–Nov 2026 **+24.7%**.
-Neighbouring parameters give similar results, and the edge survives doubled fees (+111%).
+Recompute every table below: `python -m backtest.readme_tables` (single runs: `python -m backtest.run --help`).
+
+### Spot, BTC + ETH, 10,000 USDT, default limits (1% risk, 30% per coin, 2 positions)
+
+| Setup | 2020-01 – 2026-11 | 2022–23 | 2024-01 – 2026-11 | last 12 months | Worst drawdown | Drawdown stops |
+|---|---|---|---|---|---|---|
+| Bot | +128% | −1% | +25% | +9% | −8% | 0 |
+| Buy & hold | +952% | −24% | +7% | −36% | −80% | – |
 
 Read this honestly: the bot gives up most of a bull run in exchange for avoiding crashes. It earns money in strong trends
-and treads water in choppy or falling markets. Live results will be worse than the backtest.
+and treads water in choppy or falling markets.
 
-### More coins? (small account, Jan 2020 – Nov 2026)
+### Spot, small account 25 USDT (2.5% risk, 45% per coin, 2 positions), more coins?
 
-| Coins / max positions | Return | Worst drawdown | 2022–23 bear | 2024–26 |
-|---|---|---|---|---|
-| BTC only / 1 | +210% | −20.5% | **+21.8%** | **+49.9%** |
-| **BTC + ETH / 2** | **+299%** | **−16.9%** | −2.7% | +39.5% |
-| 5 coins (BTC ETH SOL BNB XRP) / 2 | +277% | −39.2% | −19.3% | +12.9% |
-| 8 coins / 2 | +222% | −49.8% | −32.0% | +12.4% |
+| Setup | 2020-01 – 2026-11 | 2022–23 | 2024-01 – 2026-11 | last 12 months | Worst drawdown | Drawdown stops |
+|---|---|---|---|---|---|---|
+| BTC only, 1 position | +159% | +17% | +39% | +18% | −14% | 0 |
+| **BTC + ETH, 2 positions** | +299% | −3% | +40% | +10% | −17% | 1 |
+| 5 coins, 2 positions | +270% | −28% | +17% | −10% | −40% | 7 |
+| 8 coins, 2 positions | +245% | −30% | +12% | −11% | −45% | 13 |
+| Buy & hold | +952% | −24% | +7% | −36% | −80% | – |
 
 Adding altcoins made results worse: they whipsaw more, so a trend-following strategy gets stopped out more often.
-BTC + ETH is the best trade-off; BTC only did best in the last few years.
+BTC + ETH is the best trade-off. If you never switch the bot back on after a drawdown stop, BTC + ETH ends at +196%
+instead of +299% (it stopped once, in March 2023).
 
-Re-run it: `python -m backtest.run` (results in `backtest/results/stats.json`).
+### ETH, 17 USDT: spot long only vs futures long + short 3x
 
-### Futures: long + short (ETH only, 17 USDT start, 3x, Jan 2020 – Nov 2026)
+| Setup | 2020-01 – 2026-11 | 2022–23 | 2024-01 – 2026-11 | last 12 months | Worst drawdown | Drawdown stops |
+|---|---|---|---|---|---|---|
+| Spot long only, 2.5% risk | +216% | −16% | +29% | +10% | −26% | 3 |
+| Futures L+S 3x, 6% risk | +383% | −22% | +55% | +34% | −57% | 19 |
+| Futures L+S 3x, 6% risk, no drawdown stop | +452% | −22% | −24% | +30% | −69% | 0 |
+| Buy & hold | +1179% | −39% | −27% | −41% | −81% | – |
 
-Shorts are the mirror rule: price below EMA200 and EMA20 crosses below EMA50. Futures fee 0.05% per side, funding
-+0.01%/8h (longs pay shorts), slippage, the 20 USDT minimum order. Spot price history is used as a stand-in for futures prices.
+Shorts are the mirror rule: price below EMA200 and EMA20 crosses below EMA50. Futures: funding +0.01%/8h (longs pay shorts),
+the 20 USDT minimum order; spot prices stand in for futures prices. With 6% risk per trade the −15% drawdown stop fires
+19 times in 7 years, so this setup only works if you switch the bot on again each time. If you leave it off, it stopped for good in
+March 2020 at +57%.
 
-| Setup | Return | Worst drawdown | 2022–23 | 2024–Nov 2026 | Last 12 months |
-|---|---|---|---|---|---|
-| Spot, long only, 2.5% risk | +216% | −26% | −16% | **+29%** | **+3%** |
-| Futures L+S 3x, 6% risk | **+452%** | **−69%** | −22% | −24% | −3% |
-| Futures L+S 3x, 8% risk | +593% | −80% | −24% | +8% | −43% |
-| ETH buy & hold | +1179% | – | −39% | −27% | −57% |
+### Robustness checks
 
-Read this honestly: all of the futures advantage comes from 2020–21. Since 2024 long+short with 6% risk **lost money** while
-spot long-only made a little. 6% risk per trade is needed only because a 17 USDT account cannot reach the 20 USDT futures minimum
-otherwise; it makes the swings much bigger. With 6% risk the default limits (−3% daily pause, −15% drawdown stop) trigger after one
-or three losing trades. Leverage itself does not change the result here: position size comes from the risk setting.
-
-Re-run it: `python -m backtest.run --symbols ETHUSDT --futures --leverage 3 --equity 17 --risk 0.06 --max-position 1.5 --max-open 1`.
+- **Out-of-sample** (`python -m backtest.oos`): 108 parameter sets picked on 2020–2023, then tested on 2024 – Nov 2026
+  (spot, BTC + ETH, small account). The default parameters ranked 18th in training and made +40% (DD −13%) in the test.
+  The 5 best training sets made +64% to +82% in the test, but with −20% to −25% drawdown, so per unit of drawdown no better
+  than the defaults. Train and test ranks correlate only moderately (0.51). The defaults are kept.
+- **Stops between candles** (`--intrabar 1h`): checking stops on 1h candles gives exactly the same result as on 4h, so the
+  4h stop model is not flattering. Trailing the stop on every 1h close (`--trail-intrabar`) was worse: +177% instead of +299%.
 
 ## Setup
 
@@ -78,7 +88,7 @@ Other machines: steps below, or `docker compose up -d --build` with a filled-in 
 git clone https://github.com/aj9599/binance-trading-bot.git
 cd binance-trading-bot
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements-dev.txt -c constraints.txt
 python -m pytest -q
 cp .env.example .env
 ```

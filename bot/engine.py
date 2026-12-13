@@ -34,6 +34,7 @@ class Engine:
         self._synced = False
         self._last_err, self._last_err_at = None, 0.0
         self._coin_err = {}
+        self.alive = time.time()
         self.busy = threading.Lock()   # held during each step; the updater waits for it
         if self.st.get("enabled") is None:
             self.st.set("enabled", True)
@@ -696,6 +697,9 @@ class Engine:
         self.snapshot_account()
         equity, free_quote = self.equity()
         self.st.add_equity(equity)
+        if time.time() - getattr(self, "_pruned", 0) > 3600:   # once an hour: thin out old chart values
+            self._pruned = time.time()
+            self.st.prune_equity()
         self.st.set("last_equity", equity)
         withdraw = (self.st.get("withdraw_until") or 0) > time.time()
         if withdraw:
@@ -808,6 +812,7 @@ class Engine:
         self.st.log(f"Bot {__version__} gestartet im Modus {self.cfg.mode.upper()} ({what}) mit {coins} "
                     f"auf {self.cfg.interval}-Kerzen.{state}")
         while True:
+            self.alive = time.time()          # watched by bot/watchdog.py
             pause = self.cfg.loop_seconds
             try:
                 with self.busy:
