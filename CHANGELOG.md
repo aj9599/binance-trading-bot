@@ -3,6 +3,15 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.4.0 – 13.12.2026
+- Neu: Einstellung „Gewinn beiseitelegen“ pro Bereich (Spot und Futures getrennt). Von jedem Trade mit Gewinn wird der eingestellte Anteil beiseitegelegt. Er bleibt im Wallet, der Bot handelt aber nicht mehr damit. Der Rest bleibt zum Weiterhandeln
+- Beispiel mit 60 %: Topf 25 USDT, ein Trade bringt 10 USDT Gewinn. 6 USDT werden beiseitegelegt, der Topf wächst auf 29 USDT
+- Geändert: Mit festem „Kapital für den Bot“ wächst dieser Topf jetzt mit den Gewinnen, die weiter gehandelt werden, und Verluste gehen davon ab. Bisher blieb der Betrag immer gleich. Wenn du das Kapital von Hand änderst (auch in der .env), gilt der neue Betrag als Topf. „Kapital für den Bot“ ist damit kein fester Deckel mehr, sondern der Startbetrag des Topfs
+- Unter Einstellungen steht, wie viel bisher beiseitegelegt wurde. Willst du es abziehen, tippst du zuerst auf „Freigeben“ und ziehst es dann in der Binance-App ab. Danach macht der Bereich 30 Minuten lang keine neuen Trades, und das Abziehen zählt nicht als Verlust
+- Übersicht und Wallet zeigen den aktuellen Topf und den beiseitegelegten Betrag
+- Beiseitegelegtes Geld zählt nicht als Verlust: Tageslimit und „Max. Rückgang“ lösen dadurch nicht aus
+- Standard ist 0 %, also wie bisher: aller Gewinn wird weiter gehandelt
+
 ## 2.3.0 – 13.12.2026
 - Neu: Menüpunkt „Scanner“ mit allen USDT-Coins bei Binance (auch kleine wie SHIB, PEPE oder XLM und Coins, die es nur als Futures gibt), geprüft mit den Regeln deines Bots
 - Pro Coin: Kurs, Veränderung 24 Std und 7 Tage, Handelsvolumen, Trend (über oder unter EMA200), Abstand EMA20 zu EMA50 und ob er schrumpft

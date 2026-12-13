@@ -44,23 +44,60 @@ class Engine:
         return True if a is None else bool(a)
 
     # --- account ------------------------------------------------------------
+    def reserved(self) -> float:
+        """Profit set aside (Gewinn beiseitelegen): stays in the wallet, never traded again."""
+        return max(0.0, self.st.get("reserved") or 0.0)
+
+    def pot_extra(self) -> float:
+        """Kept profits minus losses since the capital was set. Belongs to one capital value only:
+        if the capital changed (dashboard, .env, also while the bot was off) it starts at 0 again."""
+        if self.st.get("pot_base") != self.cfg.max_capital:
+            return 0.0
+        return self.st.get("pot_extra") or 0.0
+
+    def pot(self) -> float | None:
+        """With a fixed capital: the capital plus kept profits minus losses since it was set. None = whole wallet."""
+        if self.cfg.max_capital <= 0:
+            return None
+        return max(0.0, self.cfg.max_capital + self.pot_extra())
+
     def equity(self) -> tuple[float, float]:
-        """(equity the bot manages, free quote available to the bot)."""
+        """(equity the bot manages, free quote available to the bot). Money set aside is left out."""
+        res, pot = self.reserved(), self.pot()
         if self.cfg.futures:
             w = self.ex.wallet(self.cfg.quote_asset)
-            equity, free_quote = w["equity"], w["free"]
-            if self.cfg.max_capital > 0:
+            equity, free_quote = max(0.0, w["equity"] - res), max(0.0, w["free"] - res)
+            if pot is not None:
                 margin = sum(p["qty"] * p["entry"] for p in self.st.positions().values()) / self.cfg.leverage
-                free_quote = min(free_quote, max(0.0, self.cfg.max_capital - margin))
-                equity = min(equity, self.cfg.max_capital + w["upnl"])
+                free_quote = min(free_quote, max(0.0, pot - margin))
+                equity = min(equity, pot + w["upnl"])
             return equity, free_quote
         bal = self.ex.balances()
-        free_quote = bal.get("_free_" + self.cfg.quote_asset, 0.0)
+        free_quote = max(0.0, bal.get("_free_" + self.cfg.quote_asset, 0.0) - res)
         pos_value = sum(p["qty"] * self.ex.price(s) for s, p in self.st.positions().items())
-        if self.cfg.max_capital > 0:
-            free_quote = min(free_quote, max(0.0, self.cfg.max_capital - sum(
+        if pot is not None:
+            free_quote = min(free_quote, max(0.0, pot - sum(
                 p["cost"] for p in self.st.positions().values())))
         return free_quote + pos_value, free_quote
+
+    def book_result(self, pnl: float) -> float:
+        """After a closed trade: set the chosen share of a profit aside, the rest stays in the pot.
+
+        A loss always comes out of the pot in full. Returns the amount set aside."""
+        out = max(0.0, pnl) * self.cfg.profit_out_pct
+        if self.cfg.max_capital > 0:
+            self.st.set("pot_extra", self.pot_extra() + pnl - out)
+            self.st.set("pot_base", self.cfg.max_capital)
+        if out > 0:
+            self.st.set("reserved", self.reserved() + out)
+            # money set aside is not a loss: move the daily and drawdown baselines down with it
+            for key in ("peak_equity", "day_start_equity"):
+                v = self.st.get(key)
+                if v:
+                    self.st.set(key, max(0.0, v - out))
+            self.st.log(f"Gewinn {pnl:.2f} {self.cfg.quote_asset}: {out:.2f} beiseitegelegt "
+                        f"({self.cfg.profit_out_pct * 100:g} %), {pnl - out:.2f} bleiben zum Weiterhandeln.")
+        return out
 
     # --- risk gate ----------------------------------------------------------
     def risk_gate(self, equity: float) -> bool:
@@ -212,6 +249,7 @@ class Engine:
         self.st.drop_position(symbol)
         what = "VERKAUF" if side == "long" else "SHORT geschlossen:"
         self.st.log(f"{symbol}: {what} {qty} zu {price:.2f} ({reason}), Gewinn {pnl:+.2f} {self.cfg.quote_asset}")
+        self.book_result(pnl)
 
     def _futures_closed(self, symbol, p, reason):
         """The position is already flat on Binance (stop triggered, liquidated or closed by hand)."""
@@ -450,10 +488,13 @@ class Engine:
         """Pick up settings changed in the dashboard (within one loop, no restart)."""
         cap_before = self.cfg.max_capital
         settings.apply(self.cfg, self.st)
-        if self.cfg.max_capital != cap_before:
+        base = self.st.get("pot_base")
+        if self.cfg.max_capital != cap_before or (base is not None and base != self.cfg.max_capital):
             # a new budget is not a gain or a loss: restart the daily and drawdown baselines
             for key in ("peak_equity", "day", "day_start_equity"):
                 self.st.set(key, None)
+            self.st.set("pot_extra", 0.0)      # the new amount is the new pot
+            self.st.set("pot_base", self.cfg.max_capital)
             self.st.log("Kapital für den Bot geändert: Tageslimit und Höchststand starten neu.")
 
     def idle(self) -> bool:
@@ -475,7 +516,13 @@ class Engine:
         equity, free_quote = self.equity()
         self.st.add_equity(equity)
         self.st.set("last_equity", equity)
-        can_enter = self.risk_gate(equity) and self.active()
+        withdraw = (self.st.get("withdraw_until") or 0) > time.time()
+        if withdraw:
+            # set-aside profit was just released: while Arno moves it out, a falling balance is not a loss
+            # and no new trade may use the money
+            self.st.set("peak_equity", equity)
+            self.st.set("day_start_equity", equity)
+        can_enter = self.risk_gate(equity) and self.active() and not withdraw
         selected = self.symbols() if self.active() else []
         # also keep managing open positions of coins that were removed from the list
         for symbol in dict.fromkeys(selected + list(self.st.positions())):

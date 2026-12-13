@@ -42,6 +42,8 @@ class Settings:
     loop_seconds: int = int(os.getenv("LOOP_SECONDS", "30"))
     # Cap on how much of the account the bot may use at all (in quote asset). 0 = no cap.
     max_capital: float = _f("MAX_CAPITAL", "0")
+    # Share of each winning trade's profit that is set aside and no longer traded (0.6 = 60 %). 0 = all stays in.
+    profit_out_pct: float = _f("PROFIT_OUT_PCT", "0")
     db_path: str = os.getenv("DB_PATH", "bot.db")
     dashboard_host: str = os.getenv("DASHBOARD_HOST", "127.0.0.1")
     dashboard_port: int = int(os.getenv("DASHBOARD_PORT", "8080"))

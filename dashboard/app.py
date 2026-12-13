@@ -27,6 +27,7 @@ COOKIE = "bot_session"
 
 
 MAX_COINS = 10
+WITHDRAW_MINUTES = 30   # after releasing set-aside profit: no new trades, loss limits follow the balance
 
 
 def _show(key, v):
@@ -161,6 +162,11 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             "positions": positions,
             "account": st.get("account"), "market": st.get("market") or {},
             "connection": st.get("connection"), "max_capital": c.max_capital,
+            # Gewinn beiseitelegen: set-aside profit (not traded) and the pot it leaves (fixed capital only)
+            "reserved": max(0.0, st.get("reserved") or 0.0), "profit_out_pct": c.profit_out_pct,
+            "pot": max(0.0, c.max_capital + ((st.get("pot_extra") or 0.0) if st.get("pot_base") == c.max_capital else 0.0))
+            if c.max_capital > 0 else None,
+            "withdraw_until": st.get("withdraw_until"),
             "leverage": c.leverage if c.futures else 1, "shorts": c.shorts,
             "limits": vars(c.risk),
             "settings": bot_settings.effective(c, st), "applied": bot_settings.current(c),
@@ -336,6 +342,31 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
         if changes:
             st.log("Einstellungen im Dashboard geändert: " + ", ".join(changes))
         return {"settings": bot_settings.effective(c, st), "market": m}
+
+    @app.delete("/api/reserved", dependencies=[Depends(auth)])
+    def reset_reserved(market: str = None):
+        """Release the profit set aside (to move it out of the wallet, or to trade it again).
+
+        For the next WITHDRAW_MINUTES the area opens no new trades and the loss limits follow the
+        balance, so moving the money out is not mistaken for a loss."""
+        m = market_of(market)
+        st = stores[m]
+        lock = engines[m].busy if m in engines else None
+        if lock:
+            lock.acquire()
+        try:
+            old = max(0.0, st.get("reserved") or 0.0)
+            st.set("reserved", 0.0)
+            until = time.time() + WITHDRAW_MINUTES * 60
+            st.set("withdraw_until", until)
+            for key in ("peak_equity", "day", "day_start_equity"):
+                st.set(key, None)
+        finally:
+            if lock:
+                lock.release()
+        st.log(f"Beiseitegelegter Gewinn ({old:.2f} {cfg.quote_asset}) freigegeben. "
+               f"{WITHDRAW_MINUTES} Minuten keine neuen Trades, damit du ihn in Binance abziehen kannst.")
+        return {"market": m, "reserved": 0.0, "withdraw_until": until}
 
     @app.delete("/api/settings", dependencies=[Depends(auth)])
     def reset_settings(market: str = None):
