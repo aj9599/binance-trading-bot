@@ -3,6 +3,16 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.3.0 – 13.12.2026
+- Neu: Menüpunkt „Scanner“ mit allen USDT-Coins bei Binance (auch kleine wie SHIB, PEPE oder XLM und Coins, die es nur als Futures gibt), geprüft mit den Regeln deines Bots
+- Pro Coin: Kurs, Veränderung 24 Std und 7 Tage, Handelsvolumen, Trend (über oder unter EMA200), Abstand EMA20 zu EMA50 und ob er schrumpft
+- Klare Einordnung je Ansicht Spot (nur Long) oder Futures (Long + Short): Signal frisch, Signal nah, wartet auf Signal, Trend läuft schon, kein Aufwärtstrend
+- Filter (frisch, nah, Aufwärts-/Abwärtstrend, meine Coins), Suche und Sortierung nach Volumen, Nähe zum Signal oder Kursveränderung
+- Ein Tipp auf einen Coin zeigt Details: Kurs für die Kreuzung, übliche Wartezeit, Schwankung, letzte Signale, ob es ihn als Futures gibt und wie gross die kleinste Futures-Order ist (mit Hinweis, wenn sie für dein Futures-Kapital zu gross ist)
+- „Zu Spot/Futures hinzufügen“ merkt den Coin unter Einstellungen vor. Gespeichert wird erst, wenn du dort auf Speichern tippst
+- Der Scan läuft automatisch kurz nach jeder 4-Stunden-Kerze und dauert ein paar Minuten. Er nutzt nur öffentliche Kursdaten, ohne API-Schlüssel, und ändert nichts am Handeln des Bots
+- Nur Anzeige und keine Kaufempfehlung: Signale aus der Vergangenheit sagen nichts Sicheres über die Zukunft
+
 ## 2.2.0 – 13.12.2026
 - Neu: Unter „Märkte“ zeigt jeder Coin, wie nah die nächste EMA-Kreuzung ist: Abstand EMA20 zu EMA50 in %, ob er schrumpft oder wächst, und eine kleine Linie mit dem Verlauf der letzten 7 Tage
 - Hochrechnung „bei gleichem Tempo in ca. …“ plus, wie lange es in so einer Lage früher wirklich gedauert hat (gemessen an 6 Coins von 2021 bis 2026). Die einfache Hochrechnung ist meist zu optimistisch, deshalb stehen beide Zahlen da

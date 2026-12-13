@@ -47,7 +47,8 @@ def _upnl(p, px):
     return p["qty"] * px - p["cost"]
 
 
-def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engines=None, cfgs=None) -> FastAPI:
+def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engines=None, cfgs=None,
+               scanner=None) -> FastAPI:
     """stores/engines/cfgs: one per area ("spot", "futures"). A single Store is treated as
     the area named by cfg.market (used by small tests and dashboard-only runs)."""
     app = FastAPI(title="Trading bot dashboard", docs_url=None, redoc_url=None)
@@ -345,6 +346,23 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
             bot_settings.apply(c, st)
         st.log("Einstellungen auf die Werte aus der .env zurückgesetzt.")
         return {"settings": bot_settings.effective(c, st), "market": m}
+
+    @app.get("/api/scanner", dependencies=[Depends(auth)])
+    def scanner_result():
+        """All USDT coins with trend, distance to the next EMA cross and futures availability."""
+        if scanner is None:
+            return {"configured": False}
+        return {"configured": True, **(scanner.result() or {}), **scanner.status()}
+
+    @app.post("/api/scanner", dependencies=[Depends(auth)])
+    def scanner_start():
+        if scanner is None:
+            raise HTTPException(400, "Scanner läuft nur zusammen mit dem Bot.")
+        if scanner.status()["running"]:
+            return {"started": False, "running": True}
+        if not scanner.start(force=True):
+            raise HTTPException(429, "Der letzte Scan ist erst ein paar Minuten alt. Bitte kurz warten.")
+        return {"started": True, "running": True}
 
     @app.get("/api/update", dependencies=[Depends(auth)])
     def update_check(force: bool = False):
