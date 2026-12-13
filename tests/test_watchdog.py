@@ -29,3 +29,9 @@ def test_healthz(tmp_path):
     c, *_ = client(tmp_path)
     r = c.get("/healthz")
     assert r.status_code == 200 and r.json()["ok"]
+
+
+def test_slow_loop_setting_is_not_called_hung():
+    class C: loop_seconds = 900
+    e = E(0.0); e.cfg = C()
+    assert watchdog.stale_after({"spot": e}) >= 3 * 900

@@ -143,3 +143,11 @@ def test_pwa_files(tmp_path):
     assert c.get("/icon-maskable-512.png").status_code == 200
     r = c.get("/sw.js")
     assert r.status_code == 200 and "no-cache" in r.headers["cache-control"]
+
+
+def test_header_guessing_is_locked_too(tmp_path, monkeypatch):
+    import dashboard.app as da
+    c, *_ = client(tmp_path)
+    for _ in range(da.LOGIN_TRIES):
+        assert c.get("/api/status", headers={"X-Token": "nope"}).status_code == 401
+    assert c.get("/api/status", headers={"X-Token": "tok"}).status_code == 429

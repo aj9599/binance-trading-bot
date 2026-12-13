@@ -4,7 +4,8 @@
 
 If the parameters that looked best in training do not beat the defaults in the test
 period, the "optimisation" was mostly fitting noise. Settings are the small-account
-spot defaults (BTC+ETH, 2 positions); fees, slippage and the drawdown stop are included.
+spot settings (2.5% risk, 45% per coin, BTC+ETH, 2 positions), not the .env defaults; fees,
+slippage and the drawdown stop are included. Each period starts without indicator warm-up.
 """
 import argparse
 import itertools
@@ -40,7 +41,6 @@ def main():
     ap.add_argument("--max-position", type=float, default=0.45)
     ap.add_argument("--max-open", type=int, default=2)
     a = ap.parse_args()
-    # warm-up: load a year before training so EMA200 is ready (signals before the start are not traded)
     data = {s: load(s, "4h", a.train[0], a.test[1]) for s in a.symbols}
     rows = []
     for vals in itertools.product(*GRID.values()):

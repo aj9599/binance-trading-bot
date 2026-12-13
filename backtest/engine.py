@@ -61,8 +61,9 @@ class Backtest:
         for s, f in (fine or {}).items():
             idx = self.frames[s].index
             f = f.set_index("time")
-            owner = idx[np.searchsorted(idx.values, f.index.values, side="right") - 1]
-            self.fine[s] = {t: g for t, g in f.groupby(owner)}
+            pos = np.searchsorted(idx.values, f.index.values, side="right") - 1
+            f = f[pos >= 0]                      # finer candles before the first signal candle are not used
+            self.fine[s] = {t: g for t, g in f.groupby(idx[pos[pos >= 0]])}
         self.disabled_at = None   # time the drawdown stop switched entries off
         self.dd_events = []       # (time it switched off, time it came back or None)
         self.cash = cfg.start_equity

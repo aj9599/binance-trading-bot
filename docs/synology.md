@@ -63,6 +63,29 @@ the first trade only happens when a trend signal appears on a closed 4h candle, 
 - The dashboard needs the token for every data request and for the on/off and kill buttons.
 - Want to check it from outside? Use a VPN into your home network (e.g. Synology VPN Server or Tailscale) instead.
 
+## Running 24/7
+
+**DSM updates.** An automatic DSM update restarts the NAS and with it the bot (open positions keep their stops on
+Binance, but the bot is offline for a few minutes). DSM → **Control Panel → Update & Restore → Update Settings**:
+choose **Notify me and let me decide whether to install it** (or only important fixes, with a fixed time such as
+Sunday 04:00, when you can look afterwards). After an update, open the dashboard once and check *läuft*.
+
+**Power cuts (UPS).** A small USB UPS (e.g. APC Back-UPS 500–700 VA) keeps NAS **and router** running through short
+cuts; without the router the bot can't reach Binance anyway. Connect the UPS by USB, then DSM → **Control Panel →
+Hardware & Power → UPS** → **Enable UPS support**, type *Local UPS*, **Time before DiskStation enters Safe Mode**: 5 minutes.
+The NAS then shuts down cleanly instead of losing power mid-write. Also enable **Control Panel → Hardware & Power →
+General → Restart automatically when power supply issue is fixed**, so it comes back by itself.
+
+**Hung bot.** Since 2.6.0 the bot restarts itself if a trading loop stops coming round for 10 minutes (Docker's
+restart policy starts it again). Container Manager shows the container as *unhealthy* while that is the case
+(the check is `http://<NAS-IP>:8080/healthz`).
+
+**Phone alarm (optional, not set up).** With `HEALTHCHECK_URL` in `.env` (a free check at healthchecks.io) the bot
+pings every 5 minutes while it reaches Binance; if the pings stop, healthchecks.io sends you a message.
+
+**Backups.** The database runs in WAL mode: next to `bot.db` there are `bot.db-wal` and `bot.db-shm`. A backup
+must copy all three (Hyper Backup of the volume does), or stop the container first.
+
 ## One-click updates (set up once)
 
 After this, new versions are installed with a button on the dashboard: no more stopping containers or deleting images.

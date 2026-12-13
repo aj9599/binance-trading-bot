@@ -3,6 +3,16 @@
 Jede Version hat eine Nummer MAJOR.MINOR.PATCH: grosse Umstellung · neue Funktion · Fehlerbehebung.
 Das Dashboard zeigt bei einem Update die Einträge, die neuer sind als deine installierte Version.
 
+## 2.6.0 – 13.12.2026
+- Sicherer Login: Das Cookie auf deinem Handy enthält nicht mehr das Passwort, sondern einen zufälligen Schlüssel. Nach 5 falschen Versuchen ist die Anmeldung von diesem Gerät 15 Minuten gesperrt. Abmelden macht den Schlüssel ungültig, ein neues Passwort in der .env meldet alle Geräte ab. Bisherige Anmeldungen bleiben gültig
+- Neu: Hängt der Bot länger als 10 Minuten, startet er sich selbst neu. Im Container Manager zeigt der Container dann „unhealthy“
+- Optional: Mit HEALTHCHECK_URL in der .env meldet sich der Bot regelmässig bei healthchecks.io, das dich bei Ausfall benachrichtigt (nicht eingerichtet)
+- Dashboard lädt sparsamer: Trades und Ereignisse nur, wenn es Neues gibt, den Verlauf einmal pro Minute, und gar nichts, solange die App im Hintergrund ist. Kurse werden 10 Sekunden zwischengespeichert
+- Datenbank im WAL-Modus (robuster bei gleichzeitigem Lesen und Schreiben). Kontostand-Werte älter als 7 Tage werden auf einen pro Stunde reduziert, damit die Datenbank klein bleibt
+- App-Icon für Android (maskable), Manifest ergänzt. Offline-Hinweis „Bot nicht erreichbar, letzter Stand …“ ist vorbereitet, funktioniert aber erst mit HTTPS
+- Feste Paketversionen für den Docker-Build (constraints.txt), Test-Pakete getrennt (requirements-dev.txt). Das Update lädt dafür keine neuen Pakete herunter
+- Backtest ehrlicher: bildet jetzt den −15 %-Stopp nach wie der echte Bot, kann Stops auf 1h-Kerzen prüfen, und hat einen Out-of-Sample-Test. Die Tabellen im README sind neu gerechnet und beschriftet
+
 ## 2.5.2 – 13.12.2026
 - Behoben: Geht bei einem Spot-Kauf die Antwort von Binance verloren (Zeitüberschreitung, Verbindung weg), fragt der Bot jetzt bei Binance nach, ob gekauft wurde. Wurde gekauft, übernimmt er die Coins und setzt sofort den Stop-Loss. Bisher konnten solche Coins ohne Stop-Loss liegen bleiben
 - Behoben: Schlägt die Aktion zu einer neuen Kerze fehl (z. B. ein kurzer Binance-Fehler beim Kauf), versucht der Bot es im nächsten Durchlauf nochmals. Bisher ging das Signal dieser Kerze verloren. Nach 5 Fehlversuchen wartet er auf die nächste Kerze

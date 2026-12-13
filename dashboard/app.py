@@ -130,12 +130,28 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
     def valid_session(sid: str) -> bool:
         return bool(sid) and _h(sid) in sessions()
 
-    def auth(response: Response, x_token: str = Header(default=""), bot_session: str = Cookie(default="")):
-        if not cfg.dashboard_token or ok(x_token) or valid_session(bot_session):
+    def client_ip(request: Request) -> str:
+        return request.client.host if request.client else "?"
+
+    def locked(ip) -> bool:
+        failed[ip] = [t for t in failed.get(ip, []) if time.time() - t < LOGIN_WINDOW]
+        return len(failed[ip]) >= LOGIN_TRIES
+
+    def auth(request: Request, response: Response, x_token: str = Header(default=""),
+             bot_session: str = Cookie(default="")):
+        if not cfg.dashboard_token or valid_session(bot_session):
+            return
+        ip = client_ip(request)
+        guessing = x_token or (bot_session and not valid_session(bot_session))
+        if guessing and locked(ip):      # the same lock as the login form: no guessing via header or cookie
+            raise HTTPException(429, "Zu viele falsche Versuche. Bitte 15 Minuten warten.")
+        if ok(x_token):
             return
         if ok(bot_session):        # cookie from before 2.6.0 held the token: swap it for a session
             new_session(response)
             return
+        if x_token or (bot_session and len(bot_session) < 40):   # wrong token (sessions are 43 chars)
+            failed.setdefault(ip, []).append(time.time())
         raise HTTPException(401, "bad token")
 
     @app.get("/sw.js")
@@ -166,13 +182,11 @@ def create_app(cfg: Settings, stores, price_fn=None, ex=None, updater=None, engi
     @app.post("/api/login")
     def login(body: Login, request: Request, response: Response):
         """Remember this device for a year (httpOnly cookie with a random session id)."""
-        ip = request.client.host if request.client else "?"
-        recent = [t for t in failed.get(ip, []) if time.time() - t < LOGIN_WINDOW]
-        failed[ip] = recent
-        if len(recent) >= LOGIN_TRIES:
+        ip = client_ip(request)
+        if locked(ip):
             raise HTTPException(429, "Zu viele falsche Versuche. Bitte 15 Minuten warten.")
         if cfg.dashboard_token and not ok(body.token):
-            recent.append(time.time())
+            failed.setdefault(ip, []).append(time.time())
             time.sleep(1)  # slow down guessing
             raise HTTPException(401, "bad token")
         failed.pop(ip, None)
